@@ -1281,7 +1281,7 @@ input[type=range]{accent-color:#e8b04a}
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = true;
     pmrem = new THREE.PMREMGenerator(renderer);
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, .08, 4200); scene.add(camera);
-    hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a4a30, .35); scene.add(hemi);
+    hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a4a30, .6); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(200, 300, 120); scene.add(sun); scene.add(sun.target);
     sun.shadow.bias = -.0005; sun.shadow.normalBias = .05;
     flash = new THREE.PointLight(0xffc070, 0, 25, 2); scene.add(flash);
@@ -1432,7 +1432,7 @@ input[type=range]{accent-color:#e8b04a}
       const i0 = Math.floor((cam.x - R) / sp), i1 = Math.ceil((cam.x + R) / sp), j0 = Math.floor((cam.z - R) / sp), j1 = Math.ceil((cam.z + R) / sp);
       for (let j = j0; j <= j1 && n < cap; j++) for (let i = i0; i <= i1 && n < cap; i++) { const hx = TX.hash(i, j, 3), hz = TX.hash(i, j, 4), x = (i + hx) * sp, z = (j + hz) * sp; if ((x - cam.x) ** 2 + (z - cam.z) ** 2 > R * R) continue;
         const h = T.h(x, z); if (h < SIM.WATER + .25) continue; const sl = T.slope(x, z); if (sl > .45) continue; const w = splat(T, x, z, 1 - sl * .5, h, W.region); if (w[0] < .45 || TX.hash(i, j, 9) > w[0]) continue;
-        const s = .7 + TX.hash(i, j, 5) * .8; _e.set(0, hx * 6.28, 0); _q.setFromEuler(_e); _v.set(x, h - .05, z); _s.set(s, s * (.8 + hz * .5), s); _m.compose(_v, _q, _s); grass.setMatrixAt(n, _m); const c = .75 + TX.hash(i, j, 6) * .4; col.setXYZ(n, c, c * (.95 + hz * .1), c * .9); n++; }
+        const s = .65 + TX.hash(i, j, 5) * .55; _e.set(0, hx * 6.28, 0); _q.setFromEuler(_e); _v.set(x, h - .05, z); _s.set(s, s * (.45 + hz * .4), s); _m.compose(_v, _q, _s); grass.setMatrixAt(n, _m); const c = .75 + TX.hash(i, j, 6) * .4; col.setXYZ(n, c, c * (.95 + hz * .1), c * .9); n++; }
       grass.count = n; grass.instanceMatrix.needsUpdate = true; col.needsUpdate = true;
       const BR = Q.bushR, bs = 5.5; const cnt = [0, 0]; const bi0 = Math.floor((cam.x - BR) / bs), bi1 = Math.ceil((cam.x + BR) / bs), bj0 = Math.floor((cam.z - BR) / bs), bj1 = Math.ceil((cam.z + BR) / bs);
       bushes.forEach(b => setFade(b, BR));
