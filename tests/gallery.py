@@ -23,7 +23,7 @@ with sync_playwright() as p:
             if (ok) best = { x, z, yaw }; }
           best = best || { x: 20, z: 20, yaw: .6 }; lp.x = best.x; lp.z = best.z; m.placeEye(lp); S.yaw = best.yaw; S.pitch = -0.06; S.eyeY = null;
           list.forEach((s, i) => { const a = S.yaw + (i - (list.length - 1) / 2) * (0.36 + 0.02 * big / 3), x = lp.x + Math.cos(a) * dist, z = lp.z + Math.sin(a) * dist; const d = m.spawn(s, { at: [x, z], size: 1 }); d.h = a + Math.PI / 2 + 0.5; if (d.alt) d.alt = 6; });
-          lp.hp = 1e9; m.think = function (dn, dt) { dn.v = 0; dn.st = 'walk'; }; m.perceive = function () {}; S.loadout.forEach(w => w.W.sway = 0); }""".replace('SIM_W', 'PS_SIM.WATER'), g)
+          m.think = function (dn, dt) { dn.v = 0; dn.st = 'walk'; }; m.perceive = function () {}; S.loadout.forEach(w => w.W.sway = 0); }""".replace('SIM_W', 'PS_SIM.WATER'), g)
         time.sleep(3); pg.screenshot(path=f'{OUT}/g{gi}_{"_".join(g)}.png')
         pg.evaluate("(() => { __ps.G.act('quit'); })()"); time.sleep(.8)
     print('errors', errs[:5]); b.close()

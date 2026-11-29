@@ -52,10 +52,18 @@
       g.strokeStyle = `rgb(${cc.r * 255 * k | 0},${cc.g * 255 * k | 0},${cc.b * 255 * k | 0})`; g.lineWidth = 3.2; g.beginPath(); g.moveTo(32, y); g.quadraticCurveTo(32 - len * .6, y + 4, 32 - len, y + 12); g.stroke(); g.beginPath(); g.moveTo(32, y); g.quadraticCurveTo(32 + len * .6, y + 4, 32 + len, y + 12); g.stroke(); }
     g.strokeStyle = '#5a4a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(32, 0); g.lineTo(32, 256); g.stroke(); const t = tex(c, { clamp: true }); return cache[key] = t; }
   function grassBlades(col, dry) { const key = 'gb' + col + (dry ? 1 : 0); if (cache[key]) return cache[key]; const c = canvas(128, 128), g = c.getContext('2d'), cc = C(col);
-    for (let i = 0; i < 38; i++) { const x = 6 + Math.random() * 116, h = 50 + Math.random() * 74, bend = (Math.random() - .5) * 30, k = .6 + Math.random() * .6, w = 2 + Math.random() * 2.5;
-      const top = cc.clone().lerp(C(dry ? 0xe0d090 : 0xd0e080), Math.random() * .4);
-      const gr = g.createLinearGradient(0, 128, 0, 128 - h); gr.addColorStop(0, `rgb(${cc.r * 120 * k | 0},${cc.g * 120 * k | 0},${cc.b * 120 * k | 0})`); gr.addColorStop(1, `rgb(${top.r * 255 * k | 0},${top.g * 255 * k | 0},${top.b * 255 * k | 0})`);
+    // soft blades: base colour close to the ground (no dark roots), lighter tips, gentle per-blade variation
+    for (let i = 0; i < 44; i++) { const x = 6 + Math.random() * 116, h = 46 + Math.random() * 78, bend = (Math.random() - .5) * 34, k = .86 + Math.random() * .26, w = 1.6 + Math.random() * 2.2;
+      const top = cc.clone().lerp(C(dry ? 0xf0e0a0 : 0xe4f0a0), .25 + Math.random() * .3), bot = cc.clone().multiplyScalar(.82);
+      const gr = g.createLinearGradient(0, 128, 0, 128 - h); gr.addColorStop(0, `rgb(${bot.r * 255 * k | 0},${bot.g * 255 * k | 0},${bot.b * 255 * k | 0})`); gr.addColorStop(1, `rgb(${Math.min(255, top.r * 255 * k) | 0},${Math.min(255, top.g * 255 * k) | 0},${Math.min(255, top.b * 255 * k) | 0})`);
       g.fillStyle = gr; g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x + bend * .3, 128 - h * .6, x + bend, 128 - h); g.quadraticCurveTo(x + bend * .3 + w * .3, 128 - h * .6, x + w, 128); g.fill(); }
+    const t = tex(c, { clamp: true }); return cache[key] = t; }
+  // leaf cluster card with alpha: dozens of small overlapping leaves, dense (opaque) in the middle, ragged at the edge
+  function leafCluster() { const key = 'lc'; if (cache[key]) return cache[key]; const c = canvas(256, 256), g = c.getContext('2d'); const r = (a) => Math.random() * a;
+    g.clearRect(0, 0, 256, 256); g.fillStyle = 'rgb(150,160,140)'; g.beginPath(); g.arc(128, 128, 26, 0, 7); g.fill();
+    for (let i = 0; i < 230; i++) { const a = r(6.283), d = Math.pow(Math.random(), .7) * 104, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, L = 11 + r(9), W = 4.5 + r(3), ang = a + (Math.random() - .5) * 1.6, k = 150 + r(105) - d * .35;
+      g.save(); g.translate(x, y); g.rotate(ang); const gr = g.createLinearGradient(-L, 0, L, 0); gr.addColorStop(0, `rgb(${k * .78 | 0},${k * .86 | 0},${k * .7 | 0})`); gr.addColorStop(1, `rgb(${Math.min(255, k * 1.08) | 0},${Math.min(255, k * 1.12) | 0},${k * .86 | 0})`);
+      g.fillStyle = gr; g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -W, L, 0); g.quadraticCurveTo(0, W, -L, 0); g.fill(); g.strokeStyle = `rgba(60,70,40,.35)`; g.lineWidth = .8; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore(); }
     const t = tex(c, { clamp: true }); return cache[key] = t; }
   // ---- dinosaur skin: u along the body (tail->snout), v around (0 = back, .5 = belly) ----
   const PATTERN = { galli: 'speckle', para: 'bands', dilo: 'stripes', stego: 'blotch', allo: 'stripes', pachy: 'spots', carno: 'blotch', anky: 'scutes', trike: 'blotch', rex: 'mottle', raptor: 'stripes', bary: 'stripes', brachi: 'mottle', ptera: 'plain', spino: 'bands', theri: 'speckle', utah: 'stripes', edmo: 'bands', styra: 'blotch', giga: 'mottle', argo: 'mottle', mega: 'stripes' };
@@ -80,5 +88,5 @@
     const t = new THREE.CanvasTexture(c); return cache[key] = t; }
   function waterNormal() { if (cache.wN) return cache.wN; const t = tex(normalFrom(256, (u, v) => tf(u, v, 6, 4, 91) * .7 + Math.sin((u + tf(u, v, 3, 2, 5) * .3) * Math.PI * 12) * .06, 4), { srgb: false }); t.encoding = THREE.LinearEncoding; return cache.wN = t; }
   function cloth() { if (cache.cloth) return cache.cloth; const t = tex(fill(128, 128, (u, v) => { const w = (Math.sin(u * 128 * Math.PI) * Math.sin(v * 128 * Math.PI)) * .5 + .5, n = tf(u, v, 4, 3, 2); return [200 * (.8 + w * .1 + n * .2), 185 * (.8 + w * .1 + n * .2), 150 * (.8 + w * .1 + n * .2)]; })); return cache.cloth = t; }
-  window.PS_TEX = { waterNormal, cloth, terrainSet, bark, barkNormal, wood, leaves, frond, grassBlades, skin, scaleNormal, rockTex, sprite, tf, tn, hash };
+  window.PS_TEX = { waterNormal, cloth, terrainSet, bark, barkNormal, wood, leaves, leafCluster, frond, grassBlades, skin, scaleNormal, rockTex, sprite, tf, tn, hash };
 })();
