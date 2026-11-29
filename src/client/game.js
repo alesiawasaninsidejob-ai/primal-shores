@@ -201,9 +201,9 @@
     return { rows, pl }; }
   // ---------- main loop ----------
   let last = 0, raf = 0;
-  function frame(now) { raf = requestAnimationFrame(frame); const rdt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
+  function frame(now) { raf = requestAnimationFrame(frame); const raw = Math.max(0, (now - last) / 1000), rdt = Math.min(.05, raw); last = now;
     if (G.menuFrame && !S) { G.menuFrame(rdt); return; } if (!S) return; if (S.paused) { WR.render(); return; }
-    const pf = S.perf; if (S.t > 1.5) { pf.n++; pf.sum += rdt; }
+    const pf = S.perf; pf.wall = (pf.wall || 0) + raw; if (pf.wall > 1.5) { pf.n++; pf.sum += raw; }
     const ts = S.adrenT > 0 && !S.net ? .45 : 1, dt = rdt * ts; S.t += rdt;
     if (S.adrenT > 0) { S.adrenT -= rdt; if (S.adrenT <= 0) document.body.classList.remove('adren'); }
     if (S.xrayT > 0) { S.xrayT -= rdt; if (S.xrayT <= 0) { WR.setXray(false); document.body.classList.remove('xray'); } }

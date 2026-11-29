@@ -4,15 +4,15 @@
   'use strict';
   const M = PS_MODELS, SIM = PS_SIM, D = PS_DATA, TX = PS_TEX;
   const QP = {
-    low: { pr: 1, aa: false, shadow: 0, shR: 0, grassR: 22, grassSp: 1.9, bushR: 60, treeNear: 0, treeFar: 300, fog: .0034, tStep: [8, 16], post: false, dino: 'low', nearChunk: 1 },
-    med: { pr: 1.5, aa: true, shadow: 1024, shR: 45, grassR: 38, grassSp: 1.45, bushR: 90, treeNear: 70, treeFar: 430, fog: .0025, tStep: [4, 8], post: false, dino: 'med', nearChunk: 1 },
-    high: { pr: 2, aa: true, shadow: 2048, shR: 70, grassR: 60, grassSp: 1.1, bushR: 120, treeNear: 110, treeFar: 540, fog: .0021, tStep: [2, 8], post: true, dino: 'high', nearChunk: 2 } };
+    low: { pr: 1, aa: false, shadow: 0, shR: 0, grassR: 22, grassSp: 1.9, bushR: 60, treeNear: 0, treeFar: 300, fog: .0028, tStep: [8, 16], post: false, dino: 'low', nearChunk: 1 },
+    med: { pr: 1.5, aa: true, shadow: 1024, shR: 45, grassR: 38, grassSp: 1.45, bushR: 90, treeNear: 70, treeFar: 430, fog: .0019, tStep: [4, 8], post: false, dino: 'med', nearChunk: 1 },
+    high: { pr: 2, aa: true, shadow: 2048, shR: 70, grassR: 60, grassSp: 1.1, bushR: 120, treeNear: 110, treeFar: 540, fog: .0016, tStep: [2, 8], post: true, dino: 'high', nearChunk: 2 } };
   let renderer, scene, camera, vmScene, vmRoot, vm = null, env = null, sun, hemi, vmSun, flash, skyMat, skyScene, envTex = null, pmrem = null;
   const views = new Map(), others = new Map(); let xrayOn = false, quality = 'med', Q = QP.med;
   const W = { time: 0 }; const U = { time: { value: 0 } };
   function init(canvas, q) { quality = QP[q] ? q : 'med'; Q = QP[quality]; M.setQuality(Q.dino);
     renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
-    renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+    renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = true;
     pmrem = new THREE.PMREMGenerator(renderer);
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, .08, 4200); scene.add(camera);
@@ -115,7 +115,7 @@
     const w = new THREE.Mesh(g, m); w.position.y = SIM.WATER; w.renderOrder = 2; w.receiveShadow = true; W.waterTex = [wn, wn2]; return w; }
   // ---------- vegetation ----------
   const TREE_COL = { bark: 0x6a5038, dead: 0x4a3e34 };
-  function windMat(base, amp, opts) { base.onBeforeCompile = (sh) => { sh.uniforms.uTime = U.time; sh.uniforms.uFade = { value: opts && opts.fade || 0 };
+  function windMat(base, amp, opts) { const ck = 'wind:' + amp + ':' + JSON.stringify(opts || {}) + ':' + base.type + ':' + (base.alphaTest || 0); base.customProgramCacheKey = () => ck; base.onBeforeCompile = (sh) => { sh.uniforms.uTime = U.time; sh.uniforms.uFade = { value: opts && opts.fade || 0 };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uFade;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec3 ip = vec3(0.);
@@ -203,7 +203,7 @@
     const { sky, sunDir } = makeSky(R); env.add(sky); W.sunDir = sunDir;
     if (envTex) envTex.dispose(); skyScene = new THREE.Scene(); const sky2 = new THREE.Mesh(sky.geometry, skyMat); skyScene.add(sky2); envTex = pmrem.fromScene(skyScene, 0, .1, 4000).texture; scene.environment = envTex; vmScene.environment = envTex;
     scene.fog = new THREE.FogExp2(new THREE.Color(pal.fog), Q.fog); scene.background = null;
-    sun.color.set(pal.sun); sun.intensity = R.time === 'red' ? 2.0 : (R.time === 'humid' ? 2.0 : 2.5); hemi.color.set(pal.sky); hemi.groundColor.set(new THREE.Color(pal.grass).multiplyScalar(.5)); vmSun.color.set(pal.sun);
+    sun.color.set(pal.sun); sun.intensity = R.time === 'red' ? 2.2 : (R.time === 'humid' ? 2.2 : 2.7); scene.environmentIntensity = .7; hemi.color.set(pal.sky); hemi.groundColor.set(new THREE.Color(pal.grass).multiplyScalar(.5)); vmSun.color.set(pal.sun);
     buildProps(T, R); buildTerrain(T, R); env.add(makeWater(T, R)); buildVegetation(T, R); return T; }
   // ---------- dinos ----------
   const SPI = SIM.SP_IDS;
@@ -285,7 +285,7 @@
   function postMat(fs, uni) { return new THREE.ShaderMaterial({ vertexShader: FS_VS, fragmentShader: fs, uniforms: uni, depthTest: false, depthWrite: false, toneMapped: false }); }
   let fsScene = null, fsCam = null, fsQuad = null, mBright, mBlur, mComp;
   function ensurePost() { const w = renderer.domElement.width, h = renderer.domElement.height;
-    if (!rtMain) rtMain = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? 4 : 0 });
+    if (!rtMain) rtMain = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 && !W.noMsaa ? 4 : 0 });
     if (!post) post = { a: new THREE.WebGLRenderTarget(w >> 2, h >> 2, { type: THREE.HalfFloatType }), b: new THREE.WebGLRenderTarget(w >> 2, h >> 2, { type: THREE.HalfFloatType }) };
     if (!fsScene) { fsScene = new THREE.Scene(); fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); fsQuad.frustumCulled = false; fsScene.add(fsQuad);
       mBright = postMat('uniform sampler2D t; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(1.0, 2.2, l), 1.); }', { t: { value: null } });
@@ -294,7 +294,7 @@
         vec3 aces(vec3 c){ c *= exposure / .6; mat3 i = mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777); mat3 o = mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);
           c = i * c; vec3 a = c * (c + .0245786) - .000090537; vec3 bb = c * (.983729 * c + .4329510) + .238081; c = a / bb; return clamp(o * c, 0., 1.); }
         vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
-        void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * .55; c = aces(c); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12); c = (c - .5) * 1.05 + .5;
+        void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * .55; c = aces(c); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.2); c = (c - .5) * 1.1 + .5;
           vec2 q = vUv - .5; c *= 1. - dot(q, q) * .55; gl_FragColor = vec4(srgb(clamp(c, 0., 1.)), 1.); }`, { t: { value: null }, b: { value: null }, exposure: { value: 1 } }); } }
   function fs(mat, target) { fsQuad.material = mat; renderer.setRenderTarget(target); renderer.render(fsScene, fsCam); }
   function render() { W.frameN = (W.frameN || 0) + 1; const t = W.time = (W.time || 0) + 1 / 60; U.time.value = performance.now() / 1000;
@@ -302,7 +302,7 @@
       sun.target.position.set(tx, ty, tz); sun.position.set(tx + sd.x * 300, ty + sd.y * 300, tz + sd.z * 300); if (W.waterTex) { const s = U.time.value; W.waterTex[0].offset.set(s * .006, s * .004); W.waterTex[1].offset.set(-s * .004, s * .007); } }
     const vc = W.vmCam, por = window.innerHeight > window.innerWidth; vc.aspect = camera.aspect; const vf = por ? 62 : 50; if (vc.fov !== vf) vc.fov = vf; vc.updateProjectionMatrix(); if (W.sunDir) vmSun.position.copy(W.sunDir).applyQuaternion(camera.quaternion.clone().invert());
     vmRoot.position.set(por ? -.035 : 0, 0, 0);
-    if (Q.post) { ensurePost(); renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(scene, camera); if (vm && vm.visible) { renderer.clearDepth(); renderer.render(vmScene, W.vmCam); }
+    if (Q.post && !W.noPost) { ensurePost(); renderer.setRenderTarget(rtMain); renderer.clear(); renderer.render(scene, camera); if (vm && vm.visible) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene, W.vmCam); renderer.autoClear = true; }
       const w = post.a.width, h = post.a.height; mBright.uniforms.t.value = rtMain.texture; fs(mBright, post.a); mBlur.uniforms.t.value = post.a.texture; mBlur.uniforms.d.value.set(1.5 / w, 0); fs(mBlur, post.b); mBlur.uniforms.t.value = post.b.texture; mBlur.uniforms.d.value.set(0, 1.5 / h); fs(mBlur, post.a);
       mComp.uniforms.t.value = rtMain.texture; mComp.uniforms.b.value = post.a.texture; mComp.uniforms.exposure.value = renderer.toneMappingExposure; fs(mComp, null); }
     else { renderer.setRenderTarget(null); renderer.render(scene, camera); if (vm && vm.visible) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene, W.vmCam); renderer.autoClear = true; } } }
