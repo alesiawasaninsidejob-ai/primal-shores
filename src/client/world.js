@@ -219,7 +219,10 @@
   // species); full skinned models (built lazily) only for the nearby ones, and nothing past the far tree distance
   const herdInst = new Map(); const _hm = new THREE.Matrix4(), _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _hs = new THREE.Vector3(), _hy = new THREE.Vector3(0, 1, 0);
   function herdMesh(sp) { let I = herdInst.get(sp); if (I) return I; const m = M.makeDino(sp, 1, 'low'); let sk = null; m.root.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
-    const mat = sk.material.clone(); I = new THREE.InstancedMesh(sk.geometry, mat, 48); I.count = 0; I.frustumCulled = false; I.castShadow = false; I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(I); herdInst.set(sp, I); I.userData.B = m.B; return I; }
+    m.root.updateMatrixWorld(true); const g0 = sk.geometry, P = g0.attributes.position, out = new Float32Array(P.count * 3), v = new THREE.Vector3(); // bake the rest pose (skinning on the CPU, once)
+    for (let i = 0; i < P.count; i++) { sk.boneTransform(i, v); v.applyMatrix4(sk.matrixWorld); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(out, 3)); for (const k of ['uv', 'color']) if (g0.attributes[k]) geo.setAttribute(k, g0.attributes[k]); if (g0.index) geo.setIndex(g0.index); geo.computeVertexNormals();
+    const mat = sk.material.clone(); I = new THREE.InstancedMesh(geo, mat, 48); I.count = 0; I.frustumCulled = false; I.castShadow = false; I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(I); herdInst.set(sp, I); I.userData.B = m.B; return I; }
   function syncDinos(rows, dt, t) { const seen = new Set(); for (const I of herdInst.values()) I.count = 0; W.herdStats = { full: 0, inst: 0, culled: 0 };
     for (const r of rows) { const [id, spi, x, y, z, h, st, hp, flags, size, v] = r;
       if (flags & 8) { const dx = x - camera.position.x, dz = z - camera.position.z, cd = Math.hypot(dx, dz), lod = Q.herdLod + (views.has(id) ? 15 : 0);

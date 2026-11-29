@@ -120,7 +120,7 @@
     if (api.trace) api.trace.push([tx, tz]); return [tx, tz]; }
   function moveBody(T, x, z, nx, nz, r, o) { o = o || {}; const maxSl = o.maxSlope || 1.05, deep = o.deep == null ? 1.1 : o.deep, lim = o.lim || PLAY_R;
     const dx = nx - x, dz = nz - z, n = Math.min(80, Math.max(1, Math.ceil(Math.hypot(dx, dz) / .3))); let cx = x, cz = z;
-    for (let k = 1; k <= n; k++) { const gx = x + dx * k / n, gz = z + dz * k / n; // aim at the next point on the requested line, from wherever we got to
+    const sl = Math.hypot(dx, dz) / n; for (let k = 1; k <= n; k++) { let gx = x + dx * k / n, gz = z + dz * k / n; { const ex = gx - cx, ez = gz - cz, el = Math.hypot(ex, ez); if (el > sl * 1.05) { gx = cx + ex / el * sl; gz = cz + ez / el * sl; } } // aim at the next point on the requested line, never more than one sub-step away
       const q = moveStep(T, cx, cz, gx, gz, r, maxSl, deep, lim, o.edge); if (Math.hypot(q[0] - cx, q[1] - cz) < 1e-5 && k > 1) { const q2 = moveStep(T, cx, cz, cx + dx / n, cz + dz / n, r, maxSl, deep, lim, o.edge); cx = q2[0]; cz = q2[1]; } else { cx = q[0]; cz = q[1]; } }
     return [cx, cz]; }
   // steepest local gradient (rise per metre) at a point, sampled over the 2 m heightfield cell scale
@@ -132,7 +132,7 @@
   // ---------- jeeps ----------
   // body = two circles (front / rear axle); same terrain rules as hunters: sub-stepped (<= .25 m), climb limit, deep-water
   // block, obstacles and the map edge. A blocked jeep stops dead (bounces back a little) instead of passing through.
-  const JEEP = { r: 1.05, axle: 1.15, maxV: 17, revV: 5.5, acc: 6.5, brake: 15, drag: .35, roll: 1.2, turn: 1.05, maxSlope: .8, deep: .75, wade: WATER - .3, hp: 220, seatY: 1.45, enterR: 4.6 };
+  const JEEP = { r: 1.05, axle: 1.15, maxV: 17, revV: 5.5, acc: 6.5, brake: 15, drag: .35, roll: 1.2, turn: 1.05, maxSlope: .8, deep: .75, wade: WATER - .3, hp: 220, seatY: 1.8, enterR: 4.6 };
   function jeepPts(x, z, h) { const c = Math.cos(h) * JEEP.axle, s = Math.sin(h) * JEEP.axle; return [[x + c, z + s], [x - c, z - s]]; }
   function jeepFree(T, x, z, h, ox, oz, dinos) { // can the jeep body sit at (x,z,h) having come from (ox,oz)?
     if (Math.hypot(x, z) > PLAY_R - 2) return false; const pts = jeepPts(x, z, h), o0 = jeepPts(ox, oz, h);

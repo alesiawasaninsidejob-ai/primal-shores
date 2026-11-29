@@ -247,13 +247,13 @@
     for (const sx of [1.15, -1.15]) for (const sz of [-.93, .93]) { box(.95, .1, .32, paint, sx, 1.08, sz * 1.02); }
     // windshield frame + glass, tilted back
     const ws = new THREE.Group(); ws.position.set(.58, 1.2, 0); ws.rotation.z = .28; g.add(ws);
-    for (const sz of [-.8, .8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.06, .62, .06), paint); p.position.set(0, .31, sz); ws.add(p); } { const t = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, 1.66), paint); t.position.set(0, .62, 0); ws.add(t); const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.58, .56), glass); gl.rotation.y = Math.PI / 2; gl.position.set(0, .31, 0); ws.add(gl); }
+    for (const sz of [-.8, .8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.06, .82, .06), paint); p.position.set(0, .41, sz); ws.add(p); } { const t = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, 1.66), paint); t.position.set(0, .82, 0); ws.add(t); const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.58, .76), glass); gl.rotation.y = Math.PI / 2; gl.position.set(0, .41, 0); ws.add(gl); }
     // roll bar
     for (const sz of [-.78, .78]) { cyl(.045, .95, chrome, -.75, 1.65, sz); } cyl(.045, 1.6, chrome, -.75, 2.1, 0, 'z');
     for (const sz of [-.78, .78]) { const t = cyl(.04, 1.05, chrome, -1.2, 1.62, sz); t.rotation.z = .9; }
     // seats + wheel + spare
     for (const sz of [-.42, .42]) { box(.55, .14, .5, seat, -.3, 1.25, sz); box(.12, .6, .5, seat, -.58, 1.52, sz, 0, .15); }
-    const sw = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 6, 16), dark); sw.position.set(.18, 1.5, -.42); sw.rotation.y = Math.PI / 2; sw.rotation.x = .5; g.add(sw);
+    const sw = new THREE.Mesh(new THREE.TorusGeometry(.17, .022, 6, 18), dark); sw.position.set(.42, 1.38, -.48); sw.rotation.order = 'YZX'; sw.rotation.y = Math.PI / 2; sw.rotation.z = 0; sw.rotation.x = 0; g.add(sw); sw.rotateX(-.55); { const col = cyl(.025, .4, dark, .58, 1.28, -.48); col.rotation.z = 1.0; }
     cyl(.36, .26, tire, -1.98, 1.15, 0, 'x', 14);
     const wheels = []; for (const sx of [1.15, -1.15]) for (const sz of [-.86, .86]) { const w = new THREE.Group(); w.position.set(sx, .44, sz); g.add(w);
       const t = new THREE.Mesh(new THREE.CylinderGeometry(.44, .44, .32, 16), tire); t.rotation.x = Math.PI / 2; t.castShadow = true; w.add(t);
