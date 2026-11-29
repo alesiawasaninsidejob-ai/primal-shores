@@ -14,32 +14,107 @@
   function fbm(x, z, s, o) { let t = 0, a = 1, f = 1, n = 0; for (let i = 0; i < o; i++) { t += a * vnoise(x * f, z * f, s + i * 17); n += a; a *= .5; f *= 2.03; } return t / n; }
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // ---------- Terrain ----------
-  const T_SIZE = 640, T_STEP = 2.5, T_N = Math.round(T_SIZE / T_STEP) + 1, T_HALF = T_SIZE / 2;
-  const STANDS = [[0, 0], [-22, 8], [22, 8]];
-  const WATER = 2.6; // water surface height (terrain heights include +4 offset)
-  const terrainCache = {};
-  function terrain(seed) {
-    if (terrainCache[seed]) return terrainCache[seed];
-    const g = new Float32Array(T_N * T_N), s = seed % 100000;
+  // 1 km open map: hills, mesas with cliffs, lakes, a river, rim mountains, camp, stands, hides, landmarks, trees and rocks.
+  const T_SIZE = 1024, T_STEP = 2, T_N = Math.round(T_SIZE / T_STEP) + 1, T_HALF = T_SIZE / 2;
+  const PLAY_R = 455;   // walkable radius for hunters and dinosaurs
+  const WATER = 2.6;    // water surface height (terrain heights include +4 offset)
+  const CELL = 16, GN = Math.ceil(T_SIZE / CELL);
+  // region styles: hills, cliff (mesa) amount, lakes, river, rim height, forest density, tree kind weights [broad, conifer, palm, dead, cycad]
+  const STYLE = [
+    { hills: 1, cliff: .55, lakes: .35, river: 1, rim: 1, forest: 1, kinds: [4, 1, 3, 0, 3], lm: ['bones', 'arch', 'ruins', 'nest', 'monolith'] },
+    { hills: 1.25, cliff: 1.1, lakes: .15, river: 0, rim: 1.3, forest: .6, kinds: [1, 4, 0, 4, 1], lm: ['bones', 'arch', 'monolith', 'ruins', 'bones'] },
+    { hills: .55, cliff: .2, lakes: 1.1, river: 1, rim: .8, forest: 1.25, kinds: [3, 0, 2, 1, 4], lm: ['ruins', 'bones', 'nest', 'monolith', 'arch'] },
+    { hills: 1.35, cliff: .8, lakes: .3, river: 1, rim: 1.5, forest: .8, kinds: [0, 6, 0, 1, 0], lm: ['bones', 'monolith', 'arch', 'ruins', 'bones'] },
+    { hills: 1, cliff: .9, lakes: .45, river: 0, rim: 1.7, forest: .55, kinds: [1, 0, 2, 4, 2], lm: ['bones', 'bones', 'monolith', 'arch', 'nest'] }];
+  // landmark collision circles in local space [x, z, r]
+  const LM_COL = { bones: [[-9, 0, 2.2], [-5, 3.2, .5], [-5, -3.2, .5], [-2, 3.6, .5], [-2, -3.6, .5], [1, 3.6, .5], [1, -3.6, .5], [4, 3.2, .5], [4, -3.2, .5]],
+    arch: [[0, 8.5, 3.2], [0, -8.5, 3.2]], ruins: [0, 1, 2, 3, 4, 5, 6, 7].map(i => [Math.cos(i / 8 * 6.283) * 9, Math.sin(i / 8 * 6.283) * 9, 1.1]),
+    monolith: [[0, 0, 2.8], [5, 3, 1.4]], nest: [], camp: [[6, -3, 2.4], [-5, -6, 1], [-6.2, -4.8, .9], [0, 0, .7]] };
+  const terrainCache = {}, cacheKeys = [];
+  function terrain(seed, region) {
+    region = region | 0; const key = seed + ':' + region; if (terrainCache[key]) return terrainCache[key];
+    const g = new Float32Array(T_N * T_N), s = seed % 100000, SY = STYLE[region] || STYLE[0], rng = mulberry(s * 7 + region * 131 + 1);
+    const rvOff = (rng() < .5 ? -1 : 1) * (135 + rng() * 80), rvPh = rng() * 6.283, rvA = 45 + rng() * 35, rvAng = rng() * Math.PI, ca = Math.cos(rvAng), sa = Math.sin(rvAng);
+    const riverD = (x, z) => { const u = x * ca + z * sa, v = -x * sa + z * ca; return Math.abs(v - (rvOff + Math.sin(u / 170 + rvPh) * rvA + Math.sin(u / 61 + rvPh * 2) * 14)); };
     const raw = (x, z) => { const r = Math.hypot(x, z);
-      let h = (fbm(x / 130, z / 130, s, 4) - .45) * 16 + (fbm(x / 30, z / 30, s + 99, 3) - .5) * 4;
-      const ridge = 1 - Math.abs(fbm(x / 70, z / 70, s + 7, 3) * 2 - 1); h += ridge * ridge * 26 * sm(200, 270, r) * sm(320, 280, r);  // rim mountains
-      h += 14 * Math.exp(-(r * r) / (48 * 48));                     // central hill where the stands are
-      const edge = sm(250, 315, r); return h * (1 - edge) - 9 * edge; };
-    const top = Math.max(raw(0, 0), ...STANDS.map(st => raw(st[0], st[1]))) + 1.5;
+      let h = 3 + (fbm(x / 240, z / 240, s, 5) - .45) * 30 * SY.hills + (fbm(x / 48, z / 48, s + 99, 3) - .5) * 5;
+      const m = fbm(x / 170, z / 170, s + 31, 3); h += (sm(.6, .63, m) * 15 + sm(.7, .725, m) * 9) * SY.cliff;          // mesas with cliff edges
+      const lk = fbm(x / 140, z / 140, s + 57, 3); h -= sm(.6, .74, lk) * 20 * SY.lakes;                                   // lake basins
+      const ridge = 1 - Math.abs(fbm(x / 90, z / 90, s + 7, 4) * 2 - 1); h += (ridge * ridge * 55 + 18) * sm(395, 490, r) * SY.rim; // rim mountains
+      if (SY.river) { const f = sm(24, 7, riverD(x, z)) * (1 - sm(380, 430, r)); h = h * (1 - f) + -5.5 * f; }
+      return h; };
+    // features: camp in the middle, stands on high ground, hides at forest edges, landmarks
+    const camp = { x: 0, z: 0 }; let campH = Math.max(raw(0, 0), WATER - 4 + 3.5);
+    const flat = [{ x: 0, z: 0, r: 34, h: campH }];
+    const slope = (x, z) => Math.abs(raw(x + 4, z) - raw(x - 4, z)) + Math.abs(raw(x, z + 4) - raw(x, z - 4));
+    const far = (list, x, z, d) => list.every(q => Math.hypot(q.x - x, q.z - z) > d);
+    const cands = []; for (let x = -400; x <= 400; x += 26) for (let z = -400; z <= 400; z += 26) { const jx = x + (rng() - .5) * 16, jz = z + (rng() - .5) * 16, r = Math.hypot(jx, jz); if (r > 395 || r < 60) continue; const h = raw(jx, jz);
+      if (h < WATER - 4 + 2.5 || slope(jx, jz) > 3.5 || (SY.river && riverD(jx, jz) < 40)) continue; cands.push({ x: jx, z: jz, h, q: h + rng() * 6 }); }
+    cands.sort((a, b) => b.q - a.q);
+    const stands = [{ x: 16, z: 8, h: campH }];
+    for (const c of cands) { if (stands.length >= 7) break; if (far(stands, c.x, c.z, 135)) stands.push(c); }
+    const pool = cands.slice().sort(() => rng() - .5);
+    const lms = []; const types = SY.lm.slice();
+    for (const c of pool) { if (lms.length >= types.length) break; if (far(lms, c.x, c.z, 150) && far(stands, c.x, c.z, 50) && Math.hypot(c.x, c.z) > 90) lms.push({ type: types[lms.length], x: c.x, z: c.z, h: c.h, rot: rng() * 6.283 }); }
+    const hides = [];
+    for (const c of pool) { if (hides.length >= 6) break; if (far(hides, c.x, c.z, 120) && far(stands, c.x, c.z, 60) && far(lms, c.x, c.z, 40) && Math.hypot(c.x, c.z) > 70) hides.push({ x: c.x, z: c.z, h: c.h, rot: rng() * 6.283 }); }
+    stands.forEach((st, i) => { if (i) flat.push({ x: st.x, z: st.z, r: 8, h: raw(st.x, st.z) }); });
+    hides.forEach(hd => flat.push({ x: hd.x, z: hd.z, r: 5, h: raw(hd.x, hd.z) }));
+    lms.forEach(l => flat.push({ x: l.x, z: l.z, r: l.type === 'ruins' ? 14 : 11, h: raw(l.x, l.z) }));
     for (let j = 0; j < T_N; j++) for (let i = 0; i < T_N; i++) {
       const x = -T_HALF + i * T_STEP, z = -T_HALF + j * T_STEP; let h = raw(x, z);
-      for (const st of STANDS) { const d = Math.hypot(x - st[0], z - st[1]); const f = sm(14, 4, d); h = h * (1 - f) + top * f; }
-      g[j * T_N + i] = Math.max(-12, h + 4);
+      for (const f of flat) { const dx = x - f.x, dz = z - f.z; if (Math.abs(dx) > f.r * 1.8 || Math.abs(dz) > f.r * 1.8) continue; const k = sm(f.r * 1.7, f.r * .6, Math.hypot(dx, dz)); h = h * (1 - k) + f.h * k; }
+      g[j * T_N + i] = Math.max(-14, h + 4);
     }
-    const t = { seed, g, n: T_N, step: T_STEP, half: T_HALF, size: T_SIZE,
+    const t = { seed, region, g, n: T_N, step: T_STEP, half: T_HALF, size: T_SIZE, playR: PLAY_R,
       h(x, z) { const fx = (x + T_HALF) / T_STEP, fz = (z + T_HALF) / T_STEP; let i = Math.floor(fx), j = Math.floor(fz);
         if (i < 0) i = 0; if (j < 0) j = 0; if (i > T_N - 2) i = T_N - 2; if (j > T_N - 2) j = T_N - 2;
         const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j)), a = g[j * T_N + i], b = g[j * T_N + i + 1], c = g[(j + 1) * T_N + i], d = g[(j + 1) * T_N + i + 1];
-        return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); } };
-    t.stands = STANDS.map(s => ({ x: s[0], z: s[1], y: t.h(s[0], s[1]) + 4.6 }));
-    terrainCache[seed] = t; return t;
+        return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); },
+      slope(x, z) { return (Math.abs(this.h(x + 1.5, z) - this.h(x - 1.5, z)) + Math.abs(this.h(x, z + 1.5) - this.h(x, z - 1.5))) / 3; } };
+    t.camp = { x: camp.x, z: camp.z, y: t.h(camp.x, camp.z) };
+    t.stands = stands.map(st => ({ x: st.x, z: st.z, y: t.h(st.x, st.z) + 4.6, g: t.h(st.x, st.z) }));
+    t.hides = hides.map(hd => ({ x: hd.x, z: hd.z, y: t.h(hd.x, hd.z), rot: hd.rot }));
+    t.landmarks = lms.map(l => ({ type: l.type, x: l.x, z: l.z, y: t.h(l.x, l.z), rot: l.rot }));
+    t.landmarks.push({ type: 'camp', x: 0, z: 0, y: t.campY = t.h(0, 0), rot: 0 });
+    t.riverD = SY.river ? riverD : null;
+    // obstacles (shared so the server collides exactly like the client): t: 0 tree, 1 rock, 2 stand, 3 landmark part, 4 hide
+    const obs = [], orng = mulberry(s * 13 + region + 5), kw = SY.kinds, ksum = kw.reduce((a, b) => a + b, 0);
+    const clear = (x, z) => Math.hypot(x, z) < 40 || t.stands.some(q => Math.hypot(q.x - x, q.z - z) < 10) || t.hides.some(q => Math.hypot(q.x - x, q.z - z) < 7) || t.landmarks.some(q => Math.hypot(q.x - x, q.z - z) < (q.type === 'ruins' ? 16 : 13));
+    for (let x = -T_HALF + 4; x < T_HALF; x += 7) for (let z = -T_HALF + 4; z < T_HALF; z += 7) {
+      const px = x + (orng() - .5) * 6.5, pz = z + (orng() - .5) * 6.5, r = Math.hypot(px, pz); if (r > 500) continue; const h = t.h(px, pz); if (h < WATER + .7) { orng(); orng(); continue; }
+      const sl = t.slope(px, pz), dens = sm(.47, .62, fbm(px / 115, pz / 115, s + 300, 3)) * .42 * SY.forest + .018, roll = orng(), sz = orng();
+      if (clear(px, pz)) continue;
+      if (sl < .75 && roll < dens * (r > 470 ? 1.6 : 1)) { let pick = orng() * ksum, k = 0; while (k < kw.length - 1 && pick > kw[k]) { pick -= kw[k]; k++; } const sc = .75 + sz * .8; obs.push({ t: 0, k, x: px, z: pz, y: h, s: sc, r: .42 * sc, ht: 7 * sc, rot: orng() * 6.283 }); }
+      else if (roll > 1 - (.012 + Math.min(.06, sl * .03))) { const sc = .7 + sz * sz * 3.4; obs.push({ t: 1, k: 0, x: px, z: pz, y: h, s: sc, r: sc * .82, ht: sc * 1.1, rot: orng() * 6.283 }); }
+    }
+    t.stands.forEach((st, i) => obs.push({ t: 2, k: i, x: st.x, z: st.z, y: st.g, s: 1, r: 1.9, ht: 6 }));
+    t.hides.forEach((hd, i) => { for (let a = 0; a < 5; a++) { const an = hd.rot + a / 5 * 4.4 + .9; obs.push({ t: 4, k: i, x: hd.x + Math.cos(an) * 2.3, z: hd.z + Math.sin(an) * 2.3, y: hd.y, s: 1, r: .45, ht: 1.6 }); } });
+    t.landmarks.forEach(l => { const c = Math.cos(l.rot), sn = Math.sin(l.rot); for (const [lx, lz, lr] of LM_COL[l.type] || []) obs.push({ t: 3, k: 0, x: l.x + lx * c - lz * sn, z: l.z + lx * sn + lz * c, y: l.y, s: 1, r: lr, ht: l.type === 'nest' ? 1 : 12 }); });
+    const grid = new Array(GN * GN); for (let i = 0; i < obs.length; i++) { const o = obs[i]; const i0 = Math.floor((o.x - o.r + T_HALF) / CELL), i1 = Math.floor((o.x + o.r + T_HALF) / CELL), j0 = Math.floor((o.z - o.r + T_HALF) / CELL), j1 = Math.floor((o.z + o.r + T_HALF) / CELL);
+      for (let a = Math.max(0, i0); a <= Math.min(GN - 1, i1); a++) for (let b = Math.max(0, j0); b <= Math.min(GN - 1, j1); b++) (grid[b * GN + a] = grid[b * GN + a] || []).push(o); }
+    t.obs = obs;
+    t.near = (x, z) => { const a = Math.floor((x + T_HALF) / CELL), b = Math.floor((z + T_HALF) / CELL); if (a < 0 || b < 0 || a >= GN || b >= GN) return null; return grid[b * GN + a] || null; };
+    terrainCache[key] = t; cacheKeys.push(key); if (cacheKeys.length > 6) delete terrainCache[cacheKeys.shift()]; return t;
   }
+  // push a circle (x,z,r) out of obstacles; returns [x,z]
+  function pushOut(T, x, z, r, skipStand) { for (let it = 0; it < 3; it++) { let moved = false; const L = T.near(x, z); if (!L) break;
+      for (const o of L) { if (skipStand != null && o.t === 2 && o.k === skipStand) continue; const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), m = o.r + r; if (d < m) { if (d < 1e-4) { x += m; } else { x = o.x + dx / d * m; z = o.z + dz / d * m; } moved = true; } }
+      if (!moved) break; } return [x, z]; }
+  // hunter / animal ground movement with slope limit, deep-water block, obstacles and the map boundary
+  function moveBody(T, x, z, nx, nz, r, o) { o = o || {}; const maxSl = o.maxSlope || 1.05, deep = o.deep == null ? 1.1 : o.deep;
+    const ok = (ax, az) => { const h = T.h(ax, az); if (h < WATER - deep) return false; const dh = h - T.h(x, z), dl = Math.hypot(ax - x, az - z) || 1e-3; return !(dh > 0 && dh / dl > maxSl && T.slope(ax, az) > maxSl * .85); };
+    let tx = nx, tz = nz; if (!ok(tx, tz)) { if (ok(nx, z)) { tx = nx; tz = z; } else if (ok(x, nz)) { tx = x; tz = nz; } else { tx = x; tz = z; } }
+    [tx, tz] = pushOut(T, tx, tz, r); const rr = Math.hypot(tx, tz), lim = o.lim || PLAY_R; if (rr > lim) { tx *= lim / rr; tz *= lim / rr; }
+    return [tx, tz]; }
+  // ray vs tree trunks, rocks, stand legs and landmark parts (2D circles with a height range)
+  function rayObs(T, o, d, maxT) { let best = Infinity; const seen = new Set(), hl = Math.hypot(d[0], d[2]); if (hl < 1e-4) return best;
+    for (let t = 0; t <= maxT + CELL; t += CELL * .5) { const L = T.near(o[0] + d[0] * Math.min(t, maxT), o[2] + d[2] * Math.min(t, maxT)); if (!L) continue;
+      for (const ob of L) { if (seen.has(ob)) continue; seen.add(ob); if (ob.t === 4 || ob.t === 2) continue;
+        const fx = o[0] - ob.x, fz = o[2] - ob.z, a = d[0] * d[0] + d[2] * d[2], b = 2 * (fx * d[0] + fz * d[2]), c = fx * fx + fz * fz - ob.r * ob.r * (ob.t === 0 ? .8 : 1), disc = b * b - 4 * a * c; if (disc < 0) continue;
+        const th = (-b - Math.sqrt(disc)) / (2 * a); if (th < 0 || th > maxT || th >= best) continue; const y = o[1] + d[1] * th; if (y < ob.y - 1 || y > ob.y + ob.ht) continue; best = th; }
+      if (t > best) break; }
+    return best; }
   // ---------- Bodies & hitboxes ----------
   // returns spine nodes [x,y,rw,rh,tag] (metres, local: +x forward, +y up, +z right), legs, hit spheres
   const bodyCache = {};
@@ -111,7 +186,7 @@
       if (!best || m > best.m) best = { t: h.t, part: h.part, m: m < 0 ? partMult(dn.sp, 'armor') : m }; }
     if (best) best.t = first; return best;
   }
-  function rayTerrain(T, o, d, maxT) { const step = 2; let prev = 0;
+  function rayTerrain(T, o, d, maxT) { const step = 1.5; let prev = 0;
     for (let t = step; t <= maxT; t += step) { const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t; if (Math.abs(x) > T_HALF || Math.abs(z) > T_HALF) return Infinity;
       if (y < T.h(x, z)) { let a = prev, b = t; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (o[1] + d[1] * m < T.h(o[0] + d[0] * m, o[2] + d[2] * m)) b = m; else a = m; } return (a + b) / 2; } prev = t; }
     return Infinity; }
@@ -123,12 +198,14 @@
       const x = d[0] + (ux * Math.cos(a) + vx * Math.sin(a)) * m, y = d[1] + (uy * Math.cos(a) + vy * Math.sin(a)) * m, z = d[2] + (uz * Math.cos(a) + vz * Math.sin(a)) * m; const l = Math.hypot(x, y, z); out.push([x / l, y / l, z / l]); }
     return out; }
   // ---------- Match ----------
-  const ST = { graze: 0, walk: 1, run: 2, flee: 2, charge: 3, attack: 4, dead: 5, fly: 6, dive: 7 };
+  const ST = { graze: 0, walk: 1, run: 2, flee: 2, charge: 3, attack: 4, dead: 5, fly: 6, dive: 7, alert: 8, stalk: 9 };
+  const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+  const SPEED = { walk: 3.3, sprint: 6.2, crouch: 1.7 };
   function huntById(id) { return HUNTS.find(h => h.id === id); }
   class Match {
     constructor(o) {
       this.hunt = huntById(o.hunt) || HUNTS[0]; this.mode = o.mode || 'solo'; this.seed = (o.seed == null ? strSeed(this.hunt.id) : o.seed) >>> 0;
-      this.T = terrain(this.seed % 100000); this.rng = mulberry(this.seed ^ 0x9e3779b9); this.region = REGIONS.findIndex(r => r.id === this.hunt.region);
+      this.region = Math.max(0, REGIONS.findIndex(r => r.id === this.hunt.region)); this.T = terrain(this.seed % 100000, this.region); this.rng = mulberry(this.seed ^ 0x9e3779b9);
       this.t = 0; this.dinos = []; this.nid = 1; this.events = []; this.proj = []; this.over = false; this.result = null; this.respawnQ = [];
       this.timeLimit = o.timeLimit || (this.mode === 'versus' ? D.VERSUS_TIME : (this.hunt.time || 300));
       this.goals = (this.hunt.goal || []).map(g => Object.assign({ have: 0 }, g)); this.waveIdx = 0;
@@ -140,32 +217,65 @@
       if (this.hunt.boss) this.bossT = 4;
       this.hpScale = this.mode === 'coop' ? 1 + .45 * (Object.keys(this.players).length - 1) : 1;
     }
-    addPlayer(p, i) { const st = this.T.stands[i % 3]; this.players[p.id] = { id: p.id, name: p.name || 'Hunter', stand: i % 3, x: st.x, y: st.y, z: st.z, yaw: 0, pitch: 0, hp: 100, down: 0, score: 0, kills: [], shots: 0, hits: 0, weak: 0, cash: 0, xp: 0, lastShot: -9, adren: 0, deaths: 0 }; }
+    addPlayer(p, i) { const T = this.T, a = -1.9 + i * .55, x = T.camp.x + Math.cos(a) * 9, z = T.camp.z + Math.sin(a) * 9;
+      const pl = this.players[p.id] = { id: p.id, name: p.name || 'Hunter', stand: -1, x, y: 0, z, yaw: a, pitch: 0, hp: 100, down: 0, score: 0, kills: [], shots: 0, hits: 0, weak: 0, cash: 0, xp: 0, lastShot: -9, adren: 0, deaths: 0, crouch: false, sprint: false, hide: false, mv: 0, sta: 100 };
+      this.placeEye(pl); }
+    placeEye(p) { if (p.stand >= 0) { const st = this.T.stands[p.stand]; p.x = st.x; p.z = st.z; p.y = st.y; } else p.y = this.T.h(p.x, p.z) + (p.crouch ? 1.05 : 1.62); p.hide = p.stand < 0 && this.T.hides.some(h => Math.hypot(h.x - p.x, h.z - p.z) < 2.6); }
+    // local movement (offline and client prediction); mx,mz = world-space move intent, |m| <= 1
+    movePlayer(pid, mx, mz, dt, fl) { const p = this.players[pid]; if (!p || p.down || this.over) return; fl = fl || {}; p.crouch = !!fl.crouch;
+      if (p.stand >= 0) { p.mv = 0; p.sprint = false; p.sta = Math.min(100, p.sta + 11 * dt); this.placeEye(p); return; }
+      let m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; m = 1; }
+      const sprint = !!fl.sprint && !p.crouch && m > .5 && p.sta > 4, wade = this.T.h(p.x, p.z) < WATER - .25;
+      const spd = (p.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.walk) * (wade ? .6 : 1) * (p.adren > 0 ? 1.15 : 1);
+      p.sta = sprint ? Math.max(0, p.sta - 15 * dt) : Math.min(100, p.sta + 11 * dt); p.sprint = sprint;
+      const [nx, nz] = m > .02 ? moveBody(this.T, p.x, p.z, p.x + mx * spd * dt, p.z + mz * spd * dt, .4) : [p.x, p.z];
+      const v = Math.hypot(nx - p.x, nz - p.z) / Math.max(dt, 1e-3); p.mv += (v - p.mv) * Math.min(1, dt * 8); if (v < .05 && p.mv < .1) p.mv = 0; p.x = nx; p.z = nz; this.placeEye(p); }
+    // server: validate a client-reported position (speed limit, terrain, obstacles, bounds). Returns true when the client must be corrected.
+    claimPos(pid, x, z, fl, now) { const p = this.players[pid]; if (!p || p.down || this.over) return false; fl = fl || {}; if (!isFinite(x) || !isFinite(z)) return true;
+      const dt = Math.max(.02, Math.min(.5, now - (p.lastMv == null ? now - .1 : p.lastMv))); p.lastMv = now; p.crouch = !!fl.crouch; p.sprint = !!fl.sprint && !p.crouch;
+      if (p.stand >= 0) { p.mv = 0; this.placeEye(p); return Math.hypot(x - p.x, z - p.z) > 1; }
+      const maxD = SPEED.sprint * 1.15 * 1.25 * dt + .6; let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), bad = false; if (d > maxD) { dx *= maxD / d; dz *= maxD / d; bad = true; }
+      const [nx, nz] = moveBody(this.T, p.x, p.z, p.x + dx, p.z + dz, .4); if (Math.hypot(nx - x, nz - z) > .9) bad = true;
+      const v = Math.hypot(nx - p.x, nz - p.z) / dt; p.mv += (v - p.mv) * .5; if (v < .05) p.mv *= .5; p.x = nx; p.z = nz; this.placeEye(p); return bad; }
+    // climb into the nearest stand, or climb down
+    climb(pid) { const p = this.players[pid]; if (!p || p.down || this.over) return false; const T = this.T;
+      if (p.stand >= 0) { const st = T.stands[p.stand]; let bx = st.x + 3.4, bz = st.z; for (let k = 0; k < 8; k++) { const a = p.yaw + Math.PI + k * .8, x = st.x + Math.cos(a) * 3.4, z = st.z + Math.sin(a) * 3.4; if (T.h(x, z) > WATER - .5 && pushOut(T, x, z, .4)[0] === x) { bx = x; bz = z; break; } }
+        p.stand = -1; p.x = bx; p.z = bz; this.placeEye(p); this.emit({ k: 'climb', p: pid, s: -1 }); return true; }
+      let bi = -1, bd = 4.2; T.stands.forEach((st, i) => { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; bi = i; } });
+      if (bi < 0) return false; p.stand = bi; p.crouch = false; this.placeEye(p); this.emit({ k: 'climb', p: pid, s: bi }); return true; }
+    nearStand(pid) { const p = this.players[pid]; if (!p) return -1; let bi = -1, bd = 4.2; this.T.stands.forEach((st, i) => { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; bi = i; } }); return bi; }
     removePlayer(id) { delete this.players[id]; }
     alivePlayers() { return Object.values(this.players).filter(p => !p.down); }
     emit(e) { this.events.push(e); }
     makeTrophy(dn) { dn.trophy = 1; dn.size = 1.28; dn.kg = Math.round(SPECIES[dn.sp].kg[1] * (1.12 + this.rng() * .15)); dn.maxhp = dn.hp = SPECIES[dn.sp].hp * 1.35 * (this.hpScale || 1); }
-    landPoint(minR, maxR) { for (let k = 0; k < 60; k++) { const a = this.rng() * Math.PI * 2, r = minR + this.rng() * (maxR - minR), x = Math.cos(a) * r, z = Math.sin(a) * r; if (this.T.h(x, z) > WATER + .8) return [x, z]; } return [minR, 0]; }
+    landPoint(minR, maxR) { // a free spot minR..maxR metres from a random hunter (or the camp), away from every hunter
+      const T = this.T, pl = this.alivePlayers(), c = pl.length ? pl[Math.floor(this.rng() * pl.length)] : T.camp; let fb = null;
+      for (let k = 0; k < 80; k++) { const a = this.rng() * Math.PI * 2, r = minR + this.rng() * (maxR - minR), x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
+        if (Math.hypot(x, z) > PLAY_R - 25 || T.h(x, z) < WATER + .8 || T.slope(x, z) > .8) continue; const q = pushOut(T, x, z, 1); if (q[0] !== x || q[1] !== z) continue;
+        if (!fb) fb = [x, z]; if (pl.every(p => Math.hypot(p.x - x, p.z - z) > minR * .8)) return [x, z]; }
+      return fb || [T.camp.x + minR, T.camp.z]; }
     spawn(sp, o) {
-      const S = SPECIES[sp], [x, z] = o.at || this.landPoint(o.minR || 95, o.maxR || 230), size = o.size || (.88 + this.rng() * .24);
+      const S = SPECIES[sp], [x, z] = o.at || this.landPoint(o.minR || 110, o.maxR || 330), size = o.size || (.88 + this.rng() * .24);
       const dn = { id: this.nid++, sp, x, z, y: this.T.h(x, z), h: this.rng() * 6.283, v: 0, st: 'graze', hp: 0, maxhp: 0, size, trophy: 0, boss: 0,
         kg: Math.round(S.kg[0] + (S.kg[1] - S.kg[0]) * Math.min(1, Math.max(0, (size - .88) / .24))), alarm: 0, timer: 1 + this.rng() * 4, target: null, atkT: 0, poison: [], aggro: !!o.aggro, alt: 0, tgtH: 0, deadT: 0 };
       dn.maxhp = dn.hp = S.hp * size * (this.hpScale || 1);
-      if (S.beh === 'flyer') { dn.alt = 30 + this.rng() * 15; dn.st = 'fly'; dn.orbit = 60 + this.rng() * 70; dn.oa = Math.atan2(z, x); }
+      dn.aware = 0; dn.perT = this.rng() * .25;
+      if (S.beh === 'flyer') { dn.alt = 30 + this.rng() * 15; dn.st = 'fly'; dn.orbit = 50 + this.rng() * 50; dn.ocx = x * .5; dn.ocz = z * .5; dn.oa = this.rng() * 6.283; }
       if (o.trophy) this.makeTrophy(dn);
       if (o.boss) { const B = o.boss; dn.boss = 1; dn.size = B.size; dn.bossName = B.name; dn.maxhp = dn.hp = S.hp * B.hp * (this.hpScale || 1); dn.armor = B.armor || 1; dn.kg = Math.round(S.kg[1] * 1.3); dn.aggro = true; }
       this.dinos.push(dn); return dn;
     }
     nearestPlayer(x, z) { let best = null, bd = Infinity; for (const p of this.alivePlayers()) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } } return [best, bd]; }
-    alarm(x, z, radius, by) { if (radius <= 0) return; for (const dn of this.dinos) { if (dn.st === 'dead') continue; if (Math.hypot(dn.x - x, dn.z - z) < radius) { dn.alarm = 12; if (!dn.target && by) dn.target = by; } } }
-    setAim(pid, a) { const p = this.players[pid]; if (!p) return; p.yaw = +a.yaw || 0; p.pitch = Math.max(-1.5, Math.min(1.5, +a.pitch || 0)); if (a.stand != null && a.stand !== p.stand && a.stand >= 0 && a.stand < 3) { p.stand = a.stand | 0; const st = this.T.stands[p.stand]; p.x = st.x; p.y = st.y; p.z = st.z; } }
+    alarm(x, z, radius, by) { if (radius <= 0) return; for (const dn of this.dinos) { if (dn.st === 'dead') continue; if (Math.hypot(dn.x - x, dn.z - z) < radius) { dn.alarm = 12; dn.aware = 1.6; if (by != null) { dn.sus = by; const p = this.players[by]; if (p) { dn.susX = p.x; dn.susZ = p.z; } } if (!dn.target && by) dn.target = by; } } }
+    setAim(pid, a) { const p = this.players[pid]; if (!p) return; p.yaw = +a.yaw || 0; p.pitch = Math.max(-1.5, Math.min(1.5, +a.pitch || 0)); }
     useItem(pid, item) { const p = this.players[pid]; if (!p || p.down) return false; if (item === 'medkit') { p.hp = Math.min(100, p.hp + 60); this.emit({ k: 'heal', p: pid, hp: p.hp }); return true; } if (item === 'adren') { p.adren = 10; return true; } return item === 'xray'; }
     // shot: {w, lv, o:[x,y,z], d:[x,y,z], s:seed}
     shoot(pid, sh) {
       const p = this.players[pid]; if (!p || p.down || this.over) return false; const W = D.wStats(sh.w, sh.lv); if (!W) return false;
       if (this.t - p.lastShot < .75 / W.rate) return false; p.lastShot = this.t;
       let d = sh.d; const l = Math.hypot(d[0], d[1], d[2]); if (!(l > 0)) return false; d = [d[0] / l, d[1] / l, d[2] / l];
-      const o = [p.x, p.y, p.z]; // server-authoritative origin
+      let o = [p.x, p.y, p.z]; // server-authoritative origin (a client origin within 2.5 m of it is accepted for lag)
+      if (sh.o && sh.o.length === 3 && sh.o.every(isFinite) && Math.hypot(sh.o[0] - p.x, sh.o[1] - p.y, sh.o[2] - p.z) < 2.5) o = [+sh.o[0], +sh.o[1], +sh.o[2]];
       p.shots++; this.emit({ k: 'shot', p: pid, w: sh.w, o, d, s: sh.s | 0 });
       this.alarm(p.x, p.z, W.noise, pid);
       const dirs = spreadDirs(d, W.pel || 1, W.spr || 0, sh.s | 0);
@@ -180,7 +290,7 @@
       if (anyHit) p.hits++;
       return true;
     }
-    trace(o, d, maxT) { const tt = rayTerrain(this.T, o, d, maxT); let best = null;
+    trace(o, d, maxT) { const tt = Math.min(rayTerrain(this.T, o, d, maxT), rayObs(this.T, o, d, maxT)); let best = null;
       for (const dn of this.dinos) { if (dn.st === 'dead') continue; const r = rayDino(o, d, dn, Math.min(maxT, tt)); if (r && (!best || r.t < best.t)) best = Object.assign(r, { dn }); }
       if (best) return { dn: best.dn, part: best.part, t: best.t, pt: [o[0] + d[0] * best.t, o[1] + d[1] * best.t, o[2] + d[2] * best.t] };
       return { pt: tt < Infinity ? [o[0] + d[0] * tt, o[1] + d[1] * tt, o[2] + d[2] * tt] : null, t: tt }; }
@@ -226,14 +336,14 @@
       // players
       for (const p of Object.values(this.players)) { if (p.adren > 0) p.adren -= dt; if (p.down && p.down < 900) { p.down -= dt; if (p.down <= 0) { p.down = 0; p.hp = this.mode === 'versus' ? 100 : 50; this.emit({ k: 'up', p: p.id, hp: p.hp }); } } }
       // boss arrival
-      if (this.bossT != null && this.bossT > 0) { this.bossT -= dt; if (this.bossT <= 0) { const bd = this.spawn(this.hunt.boss.sp, { boss: this.hunt.boss, minR: 205, maxR: 240 }); this.emit({ k: 'boss', id: bd.id, name: bd.bossName }); this.emit({ k: 'roar', id: bd.id }); } }
+      if (this.bossT != null && this.bossT > 0) { this.bossT -= dt; if (this.bossT <= 0) { const bd = this.spawn(this.hunt.boss.sp, { boss: this.hunt.boss, minR: 170, maxR: 230 }); this.emit({ k: 'boss', id: bd.id, name: bd.bossName }); this.emit({ k: 'roar', id: bd.id }); } }
       // survival waves
       if (this.hunt.t === 'survival' && this.hunt.waves && this.mode !== 'versus') { const per = this.timeLimit / (this.hunt.waves.length + 1);
         while (this.waveIdx < this.hunt.waves.length && this.t >= per * (this.waveIdx + 1) - per * .7) { const [sp, n] = this.hunt.waves[this.waveIdx]; const cnt = Math.round(n * (this.hpScale > 1 ? 1.3 : 1));
-          for (let i = 0; i < cnt; i++) this.spawn(sp, { aggro: true, minR: 120, maxR: 200 }); this.waveIdx++; this.emit({ k: 'wave', n: this.waveIdx, of: this.hunt.waves.length }); } }
+          for (let i = 0; i < cnt; i++) this.spawn(sp, { aggro: true, minR: 110, maxR: 180 }); this.waveIdx++; this.emit({ k: 'wave', n: this.waveIdx, of: this.hunt.waves.length }); } }
       else if (this.hunt.t === 'survival' && this.mode === 'versus') { /* versus on survival map: keep pressure */ if (this.dinos.filter(d => d.st !== 'dead').length < 4) this.spawn(this.hunt.spawn[0][0], { aggro: true }); }
       // respawns
-      for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.t >= r.at) { this.respawnQ.splice(i, 1); this.spawn(r.sp, { trophy: r.trophy, minR: 150, maxR: 235 }); } }
+      for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.t >= r.at) { this.respawnQ.splice(i, 1); this.spawn(r.sp, { trophy: r.trophy, minR: 140, maxR: 300 }); } }
       // projectiles
       for (let i = this.proj.length - 1; i >= 0; i--) { const q = this.proj[i]; q.life -= dt; q.vy -= (q.W.grav || 0) * dt;
         const sp = Math.hypot(q.vx, q.vy, q.vz), seg = sp * dt, d = [q.vx / sp, q.vy / sp, q.vz / sp], o = [q.x, q.y, q.z]; const r = this.trace(o, d, seg);
@@ -263,49 +373,84 @@
         saved.push([dn, dn.x, dn.y, dn.z, dn.h, dn.alt]); dn.x = a[1] + (b[1] - a[1]) * f; dn.y = a[2] + (b[2] - a[2]) * f; dn.z = a[3] + (b[3] - a[3]) * f; dn.h = a[4] + dh * f; dn.alt = a[5] + (b[5] - a[5]) * f; }
       return saved; }
     restore(saved) { for (const [dn, x, y, z, h, alt] of saved) { dn.x = x; dn.y = y; dn.z = z; dn.h = h; dn.alt = alt; } }
+    // sight + hearing: builds dn.aware (0 calm, >=.35 suspicious, >=1 alerted) toward the most noticeable hunter
+    perceive(dn, dt, beh) { const S = SPECIES[dn.sp]; let best = null, bg = 0;
+      const sight = (S.detect || (beh === 'aggressive' ? 105 : beh === 'skittish' ? 95 : 80)) * (dn.boss ? 1.25 : 1) * (dn.size > 1.2 ? 1.1 : 1), fov = beh === 'aggressive' ? 1.35 : 2.0;
+      for (const p of this.alivePlayers()) { const dx = p.x - dn.x, dz = p.z - dn.z, d = Math.hypot(dx, dz); if (d > sight * 1.4 + 60) continue; let g = 0; const mv = p.mv || 0;
+        const vis = (p.crouch ? .5 : 1) * (mv > .3 ? (p.sprint ? 1.35 : 1) : .6) * (p.hide ? .3 : 1) * (p.stand >= 0 ? .6 : 1), R = sight * vis;
+        if (d < R && (d < 12 || Math.abs(angDiff(Math.atan2(dz, dx), dn.h)) < fov)) { const eye = [dn.x, dn.y + body(dn.sp, dn.size).H * 1.5, dn.z], dd = [dx / (d || 1), (p.y - eye[1]) / (d || 1), dz / (d || 1)], l = Math.hypot(dd[0], dd[1], dd[2]); dd[0] /= l; dd[1] /= l; dd[2] /= l;
+          const dist3 = d * l; if (rayTerrain(this.T, eye, dd, dist3 - 1) >= dist3 - 1.5 && rayObs(this.T, eye, dd, dist3 - 1) >= dist3 - 1.5) g += 1.8 * (1 - d / R) + .25; }
+        const nR = mv > .3 ? (p.sprint ? 55 : (p.crouch ? 7 : 22)) : 0; if (d < nR) g += 1.4 * (1 - d / nR) + .1;
+        if (g > bg) { bg = g; best = p; } }
+      if (best) { dn.aware = Math.min(1.6, (dn.aware || 0) + bg * dt); dn.sus = best.id; dn.susX = best.x; dn.susZ = best.z; } else dn.aware = Math.max(0, (dn.aware || 0) - .09 * dt); }
     think(dn, dt) {
       const S = SPECIES[dn.sp], T = this.T, b = body(dn.sp, dn.size); let beh = S.beh; if (dn.aggro && beh !== 'flyer') beh = 'aggressive';
       if (dn.alarm > 0) dn.alarm -= dt; dn.timer -= dt; if (dn.atkT > 0) dn.atkT -= dt;
       if (dn.stagger > 0) { dn.stagger -= dt; dn.v = 0; dn.st = 'graze'; return; }
+      dn.perT -= dt; if (dn.perT <= 0) { dn.perT = .25; if (beh !== 'flyer') this.perceive(dn, .25, beh); }
       const [np, nd] = this.nearestPlayer(dn.x, dn.z); let tp = dn.target != null ? this.players[dn.target] : null; if (tp && tp.down) { tp = null; dn.target = null; }
       const runV = S.spd[1] * (dn.enraged ? 1.3 : 1) * (dn.boss ? 1.05 : 1), walkV = S.spd[0];
       let want = dn.h, v = 0;
       if (beh === 'flyer') { const tgt = tp || (nd < (S.detect || 200) ? np : null);
+        if (np) { const k = Math.min(1, dt * .08); dn.ocx += (np.x - dn.ocx) * k; dn.ocz += (np.z - dn.ocz) * k; }
         if (dn.st === 'dive' && tgt) { const dx = tgt.x - dn.x, dz = tgt.z - dn.z, dist = Math.hypot(dx, dz); want = Math.atan2(dz, dx); v = runV;
           const gy = T.h(dn.x, dn.z); const targetAlt = Math.max(0, tgt.y - gy - b.H * .2); dn.alt += (targetAlt - dn.alt) * Math.min(1, dt * 1.2 * (60 / Math.max(15, dist)));
           if (dist < S.atk.reach + 1 && Math.abs(dn.y + dn.alt - tgt.y) < 3) { if (dn.atkT <= 0) { this.hurtPlayer(tgt, S.atk.dmg, dn); dn.atkT = S.atk.int; } dn.st = 'fly'; dn.timer = 5 + this.rng() * 4; }
           if (dn.timer < -12) { dn.st = 'fly'; dn.timer = 4; } }
-        else { dn.st = 'fly'; dn.oa += dt * runV * .6 / dn.orbit; const ox = Math.cos(dn.oa) * dn.orbit, oz = Math.sin(dn.oa) * dn.orbit; want = Math.atan2(oz - dn.z, ox - dn.x); v = S.spd[0] * 1.6;
+        else { dn.st = 'fly'; dn.oa += dt * runV * .6 / dn.orbit; const ox = dn.ocx + Math.cos(dn.oa) * dn.orbit, oz = dn.ocz + Math.sin(dn.oa) * dn.orbit; want = Math.atan2(oz - dn.z, ox - dn.x); v = S.spd[0] * 1.6;
           dn.alt += ((dn.hurt ? 22 : 32) - dn.alt) * Math.min(1, dt * .5); if (tgt && dn.timer <= 0 && (dn.alarm > 0 || this.mode !== 'solo' || this.rng() < .5)) { dn.st = 'dive'; dn.timer = 0; } else if (dn.timer <= 0) dn.timer = 3 + this.rng() * 4; }
         this.turnMove(dn, want, v, dt, 2.2, true); return; }
-      const hostile = beh === 'aggressive' ? (tp || (nd < (S.detect || 120) || dn.alarm > 0 ? np : null)) : (beh === 'defensive' && dn.alarm > 0 ? (tp || (dn.hurt ? np : null)) : null);
+      const aw = dn.aware || 0, sus = dn.sus != null ? this.players[dn.sus] : null, susOk = sus && !sus.down;
+      const alerted = aw >= 1 || dn.alarm > 0;
+      let hostile = null;
+      if (beh === 'aggressive') hostile = (dn.aggro || alerted) ? (tp || (susOk ? sus : null) || (dn.aggro ? np : null)) : null;
+      else if (beh === 'defensive') { const cand = tp || (susOk ? sus : null); if (cand && ((dn.hurt && dn.alarm > 0) || (alerted && Math.hypot(cand.x - dn.x, cand.z - dn.z) < 28))) hostile = cand; }
       if (hostile) { const dx = hostile.x - dn.x, dz = hostile.z - dn.z, dist = Math.hypot(dx, dz); dn.target = hostile.id; want = Math.atan2(dz, dx);
-        const reach = S.atk.reach * dn.size + 2.4; if (dist > reach) { dn.st = 'charge'; v = runV; } else { dn.st = 'attack'; v = 0; if (dn.atkT <= 0) { dn.atkT = S.atk.int; this.hurtPlayer(hostile, Math.round(S.atk.dmg * (dn.boss ? .8 : .85) * (dn.enraged ? 1.25 : 1)), dn); } }
+        const reach = S.atk.reach * dn.size + 2.4, chargeR = (dn.boss ? 110 : 60) * (b.H > 3 ? 1.2 : 1), canReach = hostile.stand < 0 || b.H * 1.7 > 3.4;
+        if (dist > reach) { if (dist < chargeR || dn.hurt || dn.enraged || dn.aggro || beh === 'defensive') { dn.st = 'charge'; v = runV; } else { dn.st = 'stalk'; v = Math.min(runV, walkV * 1.5); } }
+        else if (!canReach) { dn.st = 'alert'; v = 0; if (dn.atkT <= 0) { dn.atkT = 3 + this.rng() * 2; this.emit({ k: 'roar', id: dn.id }); } }
+        else if (rayObs(T, [dn.x, dn.y + 1, dn.z], [dx / (dist || 1), 0, dz / (dist || 1)], dist) < dist - .3) { dn.st = 'charge'; v = walkV; want += .9; } // something in the way: work around it
+        else { dn.st = 'attack'; v = 0; if (dn.atkT <= 0) { dn.atkT = S.atk.int; this.hurtPlayer(hostile, Math.round(S.atk.dmg * (dn.boss ? .8 : .85) * (dn.enraged ? 1.25 : 1)), dn); } }
         if (dn.boss && !dn.roared && dist < 170) { dn.roared = 1; this.emit({ k: 'roar', id: dn.id }); }
-      } else if ((beh === 'skittish' || beh === 'passive' || beh === 'defensive') && dn.alarm > 0 && np) {
-        const away = Math.atan2(dn.z - np.z, dn.x - np.x); if (dn.fleeA == null || dn.timer <= 0) { dn.fleeA = away + (this.rng() - .5) * 1.2; dn.timer = 2 + this.rng() * 2; } want = dn.fleeA;
-        if (beh !== 'skittish' && Math.hypot(dn.x, dn.z) > 235) want = Math.atan2(dn.z, dn.x) + Math.PI / 2; // big animals circle the valley instead of leaving
+        if (beh === 'defensive' && !dn.hurt && dist > 70) { dn.target = null; dn.aware = .6; }
+      } else if ((beh === 'skittish' || beh === 'passive' || beh === 'defensive') && alerted && (susOk || np)) {
+        const from = susOk ? sus : np, away = Math.atan2(dn.z - from.z, dn.x - from.x);
+        if (dn.fleeA == null || dn.timer <= 0) { dn.fleeA = away + (this.rng() - .5) * 1.2; dn.timer = 2 + this.rng() * 2;
+          if (dn.st !== 'flee') for (const o of this.dinos) if (o !== dn && o.st !== 'dead' && o.sp === dn.sp && Math.hypot(o.x - dn.x, o.z - dn.z) < 45) { o.aware = Math.max(o.aware || 0, 1.05); o.sus = dn.sus; } }
+        want = dn.fleeA; const r = Math.hypot(dn.x, dn.z);
+        if (beh !== 'skittish' && r > PLAY_R - 70) want = Math.atan2(dn.z, dn.x) + Math.PI / 2; // big animals circle instead of leaving
         dn.st = beh === 'passive' ? 'walk' : 'flee'; v = beh === 'passive' ? walkV * 1.6 : runV;
-        if (Math.hypot(dn.x, dn.z) > 290 && beh === 'skittish') { dn.st = 'gone'; return; }
-      } else { dn.fleeA = null; if (!dn.alarm || dn.alarm <= 0) dn.hurt = 0;
-        if (dn.timer <= 0) { dn.timer = 3 + this.rng() * 6; dn.mode = this.rng() < .45 ? 'graze' : 'walk'; dn.wander = dn.h + (this.rng() - .5) * 2.2; const r = Math.hypot(dn.x, dn.z); if (r > 240) dn.wander = Math.atan2(-dn.z, -dn.x) + (this.rng() - .5); if (r < 70) dn.wander = Math.atan2(dn.z, dn.x); }
+        if (r > PLAY_R - 12 && beh === 'skittish') { dn.st = 'gone'; return; }
+        if (dn.alarm <= 0 && aw < 1 && Math.hypot(from.x - dn.x, from.z - dn.z) > 160) { dn.aware = .5; }
+      } else if (aw >= .35 && susOk) {
+        const dx = dn.susX - dn.x, dz = dn.susZ - dn.z, dist = Math.hypot(dx, dz); want = Math.atan2(dz, dx); dn.fleeA = null;
+        if (beh === 'aggressive' && dist > 8) { dn.st = 'stalk'; v = walkV * .8; } else { dn.st = 'alert'; v = 0; }
+      } else { dn.fleeA = null; if (!dn.alarm || dn.alarm <= 0) dn.hurt = 0; if (dn.target != null && aw < .2) dn.target = null;
+        if (dn.timer <= 0) { dn.timer = 3 + this.rng() * 6; dn.mode = this.rng() < .45 ? 'graze' : 'walk'; dn.wander = dn.h + (this.rng() - .5) * 2.2; const r = Math.hypot(dn.x, dn.z); if (r > PLAY_R - 70) dn.wander = Math.atan2(-dn.z, -dn.x) + (this.rng() - .5); }
         dn.st = dn.mode === 'walk' ? 'walk' : 'graze'; v = dn.st === 'walk' ? walkV : 0; want = dn.wander == null ? dn.h : dn.wander; }
       this.turnMove(dn, want, v, dt, dn.st === 'charge' ? 2.4 : 1.4, false);
     }
     turnMove(dn, want, v, dt, rate, fly) {
-      let da = ((want - dn.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; dn.h += Math.max(-rate * dt, Math.min(rate * dt, da)); dn.v = v;
+      const T = this.T; dn.v = v;
+      if (!fly && v > 0) { // steer around trees, rocks, cliffs and deep water
+        const br = Math.min(1.3, Math.max(.45, body(dn.sp, dn.size).H * .32)), look = 2.5 + v * .45;
+        const free = (h) => { const x = dn.x + Math.cos(h) * look, z = dn.z + Math.sin(h) * look, gh = T.h(x, z); if (gh < WATER - (dn.size * SPECIES[dn.sp].H > 3 ? 2.2 : .6)) return false; if (gh - dn.y > look * 1.2) return false; const q = pushOut(T, x, z, br); return q[0] === x && q[1] === z && Math.hypot(x, z) < PLAY_R + (dn.st === 'flee' ? 30 : 0); };
+        if (!free(want)) { for (const k of [.45, -.45, .9, -.9, 1.4, -1.4, 2.1, -2.1]) { if (free(want + k)) { want += k; break; } } }
+      }
+      let da = angDiff(want, dn.h); dn.h += Math.max(-rate * dt, Math.min(rate * dt, da));
       if (!v) return; let nx = dn.x + Math.cos(dn.h) * v * dt, nz = dn.z + Math.sin(dn.h) * v * dt;
-      if (!fly) { const ah = this.T.h(dn.x + Math.cos(dn.h) * 8, dn.z + Math.sin(dn.h) * 8); if (ah < WATER + .4 && dn.st !== 'flee') { dn.h += rate * dt * 2; dn.wander = Math.atan2(-dn.z, -dn.x); } if (this.T.h(nx, nz) < WATER - .6 && dn.st !== 'flee') { dn.blocked = (dn.blocked || 0) + dt; if (dn.blocked > .8) { dn.blocked = 0; dn.wander = this.rng() * 6.283; dn.fleeA = dn.wander; dn.h += 1.2; } return; } dn.blocked = 0; }
-      // don't walk into the stands
-      for (const st of this.T.stands) { const d = Math.hypot(nx - st.x, nz - st.z); if (d < 3.5 + body(dn.sp, dn.size).H * .4 && !fly) return; }
-      const r = Math.hypot(nx, nz); if (r > 312) { if (dn.st === 'flee') { dn.st = 'gone'; return; } return; }
-      dn.x = nx; dn.z = nz; dn.y = this.T.h(nx, nz);
+      if (!fly) { const big = dn.size * SPECIES[dn.sp].H > 3, br = Math.min(1.3, Math.max(.45, body(dn.sp, dn.size).H * .32));
+        const q = moveBody(T, dn.x, dn.z, nx, nz, br, { maxSlope: 1.5, deep: big ? 2.4 : .8, lim: PLAY_R + (dn.st === 'flee' ? 30 : 0) });
+        const moved = Math.hypot(q[0] - dn.x, q[1] - dn.z); if (moved < v * dt * .3) { dn.blocked = (dn.blocked || 0) + dt; if (dn.blocked > .7) { dn.blocked = 0; dn.wander = dn.h + Math.PI * (.6 + this.rng() * .8); dn.fleeA = dn.wander; dn.timer = 2; dn.h += 1.2; } } else dn.blocked = 0;
+        nx = q[0]; nz = q[1]; }
+      else { const r = Math.hypot(nx, nz); if (r > PLAY_R + 40) { nx *= (PLAY_R + 40) / r; nz *= (PLAY_R + 40) / r; } }
+      dn.x = nx; dn.z = nz; dn.y = T.h(nx, nz);
     }
     // compact network snapshot
     snapshot() { return { t: +this.t.toFixed(2), tl: this.timeLimit, d: this.dinos.map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
-      p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length]), g: this.goals.map(g => g.have) }; }
+      p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have) }; }
     drainEvents() { const e = this.events; this.events = []; return e; }
   }
-  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, spreadDirs, partMult, Match, ST, SP_IDS, huntById, STANDS, T_HALF, WATER };
+  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PS_SIM = api;
 })(typeof self !== 'undefined' ? self : this);

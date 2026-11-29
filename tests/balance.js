@@ -2,18 +2,19 @@
 // buying weapons/upgrades with what it earns. Reports attempts per hunt and the economy curve.
 const S = require('../src/shared/sim.js'), D = require('../src/shared/data.js');
 const rnd = Math.random; const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-const SKILL = +(process.env.SKILL || 1); // 1 = average mobile player, <1 better
+const SKILL = +(process.env.SKILL || 1); const RB = require('./roambot.js'); const bst = {}; // 1 = average mobile player, <1 better
 function play(hid, save) {
   const m = new S.Match({ hunt: hid, mode: 'solo', seed: (rnd() * 1e9) >>> 0, players: [{ id: 1, name: 'P' }] }); const p = m.players[1];
   const owned = save.loadout.map(id => ({ id, lv: save.weapons[id].lv, W: D.wStats(id, save.weapons[id].lv), ammo: 0, rel: 0 })); owned.forEach(w => w.ammo = w.W.mag);
   let cur = 0, target = null, react = 0, cool = 0, med = save.items.medkit, adr = save.items.adren, adrT = 0; const dt = .05;
   while (!m.over && m.t < 900) {
     const ts = adrT > 0 ? .45 : 1; m.step(dt * ts); m.drainEvents(); adrT -= dt; cool -= dt; react -= dt;
+    if (!p.down) RB.roamStep(m, 1, bst[hid] = bst[hid] && bst[hid].m === m ? bst[hid] : { m }, dt * ts, owned[cur].W);
     if (p.down) continue; if (p.hp < 35 && med > 0) { med--; save.items.medkit--; m.useItem(1, 'medkit'); }
     const threats = m.dinos.filter(d => d.st === 'charge' || d.st === 'attack' || d.st === 'dive');
     if (threats.length >= 2 && adr > 0 && adrT <= 0) { adr--; save.items.adren--; adrT = 10; }
     if (!target || target.st === 'dead' || !m.dinos.includes(target) || (threats.length && !threats.includes(target) && rnd() < .05)) {
-      let best = null, bd = 1e9; for (const dn of m.dinos) { if (dn.st === 'dead') continue; let pr = Math.hypot(dn.x - p.x, dn.z - p.z); if (pr > 330) continue; if (threats.includes(dn)) pr -= 800; if (dn.boss || dn.trophy) pr -= 250;
+      let best = null, bd = 1e9; for (const dn of m.dinos) { if (dn.st === 'dead') continue; let pr = Math.hypot(dn.x - p.x, dn.z - p.z); if (pr > RB.engageR(owned[cur].W) * 1.3) continue; { const b0 = S.body(dn.sp, dn.size), hb0 = b0.hits.find(h => h.p === 'body') || b0.hits[0]; if (!RB.canHit(m, p, dn, [dn.x, dn.y + (dn.alt || 0) + hb0.y, dn.z])) continue; } if (threats.includes(dn)) pr -= 800; if (dn.boss || dn.trophy) pr -= 250;
         if (m.goals.some(g => D.goalMatch(g.sp, dn.sp) && (!g.trophy || dn.trophy) && g.have < g.n)) pr -= 150; if (pr < bd) { bd = pr; best = dn; } }
       if (best !== target) { target = best; react = (.7 + rnd() * .8) * SKILL; } if (!target) continue; }
     if (react > 0 || cool > 0) continue;

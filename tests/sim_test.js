@@ -1,17 +1,20 @@
 // Headless: a bot plays every hunt (solo) to completion using the shared sim; also checks co-op & versus matches.
 const S = require('../src/shared/sim.js'), D = require('../src/shared/data.js');
-const assert = require('assert');
+const assert = require('assert'); const RB = require('./roambot.js');
 function aimPoint(dn, part) { const b = S.body(dn.sp, dn.size); const hb = b.hits.find(h => h.p === part) || b.hits[0]; const c = Math.cos(dn.h), s = Math.sin(dn.h);
   return [dn.x + hb.x * c - hb.z * s, dn.y + (dn.alt || 0) + hb.y, dn.z + hb.x * s + hb.z * c]; }
 function botPlay(m, pid, W, lv, opts) {
-  const p = m.players[pid]; if (p.down) return; const goalSp = m.goals.map(g => g); let best = null, bd = 1e9;
-  for (const dn of m.dinos) { if (dn.st === 'dead') continue; { const a = aimPoint(dn, 'body'); const dd = [a[0] - p.x, a[1] - p.y, a[2] - p.z], ll = Math.hypot(...dd); if (S.rayTerrain(m.T, [p.x, p.y, p.z], dd.map(v => v / ll), ll) < ll - 1) continue; } let pr = Math.hypot(dn.x - p.x, dn.z - p.z); if (dn.st === 'charge' || dn.st === 'attack' || dn.st === 'dive') pr -= 1000; if (dn.boss) pr -= 300;
-    if (goalSp.some(g => D.goalMatch(g.sp, dn.sp) && (!g.trophy || dn.trophy) && g.have < g.n)) pr -= 200; if (pr < bd) { bd = pr; best = dn; } }
-  if (!best) return; if (opts && opts.cands === undefined) {} const part = (opts && opts.part) || (best.sp === 'trike' || best.sp === 'styra' || best.sp === 'anky' ? 'heart' : 'head');
-  const ap = aimPoint(best, part); const d = [ap[0] - p.x, ap[1] - p.y, ap[2] - p.z]; const l = Math.hypot(...d);
-  // lead moving target a bit
-  const tFly = W.spd ? l / W.spd : 0; d[0] += Math.cos(best.h) * best.v * tFly; d[2] += Math.sin(best.h) * best.v * tFly; if (W.grav) d[1] += .5 * W.grav * tFly * tFly;
+  const p = m.players[pid]; if (p.down) return; const st = (m._bst = m._bst || {})[pid] = (m._bst || {})[pid] || {};
+  RB.roamStep(m, pid, st, .05, W);
+  const R = RB.engageR(W) * 1.25; let best = null, bd = 1e9;
   if (p.hp < 40 && (p.med = (p.med == null ? 3 : p.med)) > 0) { p.med--; m.useItem(pid, 'medkit'); }
+  for (const dn of m.dinos) { if (dn.st === 'dead') continue; const dist = Math.hypot(dn.x - p.x, dn.z - p.z); if (dist > R) continue;
+    const part = (opts && opts.part) || (dn.sp === 'trike' || dn.sp === 'styra' || dn.sp === 'anky' ? 'heart' : 'head'); const ap = aimPoint(dn, part); if (!RB.canHit(m, p, dn, ap)) continue;
+    let pr = dist; if (dn.st === 'charge' || dn.st === 'attack' || dn.st === 'dive') pr -= 1000; if (dn.boss) pr -= 300;
+    if (m.goals.some(g => D.goalMatch(g.sp, dn.sp) && (!g.trophy || dn.trophy) && g.have < g.n)) pr -= 200; if (pr < bd) { bd = pr; best = { dn, ap }; } }
+  st.losOk = !!(best && st.tgt && best.dn === st.tgt) || !!(best && (best.dn.st === 'charge' || best.dn.st === 'attack'));
+  if (!best) return; const dnB = best.dn, ap = best.ap; const d = [ap[0] - p.x, ap[1] - p.y, ap[2] - p.z]; const l = Math.hypot(...d);
+  const tFly = W.spd ? l / W.spd : 0; d[0] += Math.cos(dnB.h) * dnB.v * tFly; d[2] += Math.sin(dnB.h) * dnB.v * tFly; if (W.grav) d[1] += .5 * W.grav * tFly * tFly;
   const err = (opts && opts.err) || .002; d[0] += (Math.random() - .5) * err * l; d[1] += (Math.random() - .5) * err * l; d[2] += (Math.random() - .5) * err * l;
   m.shoot(pid, { w: W.id, lv, d, s: (Math.random() * 1e9) | 0 });
 }
@@ -20,7 +23,7 @@ function weaponFor(h) { const ri = D.REGIONS.findIndex(r => r.id === h.region); 
 let results = [], fails = 0; const t0 = Date.now();
 for (const h of D.HUNTS) {
   const m = new S.Match({ hunt: h.id, mode: 'solo', players: [{ id: 1, name: 'Bot' }] }); const wid = weaponFor(h), lv = h.region === 'fern' ? {} : lvMax; const W = D.wStats(wid, lv);
-  let guard = 0; while (!m.over && guard++ < 20 * 700) { m.step(.05); botPlay(m, 1, W, lv); m.drainEvents(); }
+  let guard = 0; while (!m.over && guard++ < 20 * 1000) { m.step(.05); botPlay(m, 1, W, lv); m.drainEvents(); }
   const r = m.result; results.push(`${h.id.padEnd(3)} ${h.t.padEnd(8)} ${wid.padEnd(9)} ${r ? (r.win ? 'WIN ' : 'LOSE') + ' ' + r.reason.padEnd(8) + ' t=' + r.time + 's kills=' + r.players[1].kills.length + ' acc=' + Math.round(100 * r.players[1].hits / Math.max(1, r.players[1].shots)) + '%' : 'NO END'}`);
   if (!r || !r.win) fails++;
 }
