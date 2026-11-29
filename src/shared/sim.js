@@ -248,6 +248,9 @@
       for (const [sp, n] of this.spawnList) for (let i = 0; i < n; i++) this.spawn(sp, {});
       const tg = this.goals.find(g => g.trophy); if (tg) { const c = this.dinos.find(d => d.sp === tg.sp); if (c) this.makeTrophy(c); else this.spawn(tg.sp, { trophy: 1 }); }
       if (this.hunt.boss) this.bossT = 4;
+      // big herbivore herds roam every map (15-40 head each; herdScale trims them on low-end devices / busy co-op servers)
+      this.herds = []; const hs = o.herdScale == null ? 1 : +o.herdScale; const R = REGIONS[this.region];
+      if (hs > 0) for (const [sp, n] of (R.herds || [])) this.spawnHerd(sp, Math.max(15, Math.min(40, Math.round(n * hs))));
       this.hpScale = this.mode === 'coop' ? 1 + .45 * (Object.keys(this.players).length - 1) : 1;
     }
     addPlayer(p, i) { const T = this.T, a = -1.9 + i * .55, x = T.camp.x + Math.cos(a) * 9, z = T.camp.z + Math.sin(a) * 9;
@@ -298,6 +301,47 @@
       if (o.boss) { const B = o.boss; dn.boss = 1; dn.size = B.size; dn.bossName = B.name; dn.maxhp = dn.hp = S.hp * B.hp * (this.hpScale || 1); dn.armor = B.armor || 1; dn.kg = Math.round(S.kg[1] * 1.3); dn.aggro = true; }
       this.dinos.push(dn); return dn;
     }
+    spawnHerd(sp, n) { const T = this.T, c = T.camp; let at = null;
+      for (let k = 0; k < 120 && !at; k++) { const a = this.rng() * 6.283, r = 140 + this.rng() * 230, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (Math.hypot(x, z) > PLAY_R - 90) continue;
+        let ok = 0; for (let j = 0; j < 9; j++) { const qx = x + Math.cos(j) * 14, qz = z + Math.sin(j) * 14; if (T.h(qx, qz) > WATER + .8 && T.slope(qx, qz) < .7) ok++; } if (ok >= 8) at = [x, z]; }
+      if (!at) return null; const H = { id: this.herds.length, sp, x: at[0], z: at[1], tx: at[0], tz: at[1], mode: 'graze', timer: 10 + this.rng() * 20, panic: 0, fleeA: 0, n: 0, spread: 4 + Math.sqrt(n) * 2.2 };
+      this.herds.push(H);
+      for (let i = 0; i < n; i++) { let x = 0, z = 0; for (let k = 0; k < 20; k++) { const a = this.rng() * 6.283, r = Math.sqrt(this.rng()) * H.spread; x = H.x + Math.cos(a) * r; z = H.z + Math.sin(a) * r; const q = pushOut(T, x, z, 1.2); if (q[0] === x && T.h(x, z) > WATER + .3) break; }
+        const dn = this.spawn(sp, { at: [x, z], size: .82 + this.rng() * .3 }); dn.herd = H.id; dn.perT = this.rng() * .5; }
+      return H; }
+    herdStep(dt) { // herd centre, grazing / moving phases and stampede timers
+      for (const H of this.herds) { let sx = 0, sz = 0, n = 0; for (const d of this.dinos) if (d.herd === H.id && d.st !== 'dead') { sx += d.x; sz += d.z; n++; } H.n = n; if (!n) continue; H.x = sx / n; H.z = sz / n;
+        if (H.panic > 0) { H.panic -= dt; const r = Math.hypot(H.x, H.z); if (r > PLAY_R - 70) { const inA = Math.atan2(-H.z, -H.x); H.fleeA += angDiff(inA, H.fleeA) * Math.min(1, dt * 1.5); } if (H.panic <= 0) { H.mode = 'graze'; H.timer = 15 + this.rng() * 15; } continue; }
+        H.timer -= dt; if (H.timer <= 0) { if (H.mode === 'graze') { for (let k = 0; k < 30; k++) { const a = this.rng() * 6.283, r = 40 + this.rng() * 60, x = H.x + Math.cos(a) * r, z = H.z + Math.sin(a) * r;
+              if (Math.hypot(x, z) < PLAY_R - 90 && this.T.h(x, z) > WATER + .8 && this.T.slope(x, z) < .7) { H.tx = x; H.tz = z; H.mode = 'move'; H.timer = 40; break; } } if (H.mode !== 'move') H.timer = 8; }
+          else { H.mode = 'graze'; H.timer = 15 + this.rng() * 25; } }
+        if (H.mode === 'move' && Math.hypot(H.tx - H.x, H.tz - H.z) < 8) { H.mode = 'graze'; H.timer = 15 + this.rng() * 25; } } }
+    stampede(H, fromX, fromZ) { if (!H) return; const fresh = H.panic <= 0; H.panic = Math.max(H.panic, 9 + this.rng() * 4); if (fresh) { H.fleeA = Math.atan2(H.z - fromZ, H.x - fromX) + (this.rng() - .5) * .6; this.emit({ k: 'stampede', h: H.id, sp: H.sp, x: Math.round(H.x), z: Math.round(H.z) }); } }
+    // a herd member's move: flock (cohesion to the herd centre, alignment with the herd's heading, separation from neighbours)
+    herdThink(dn, H, S, dt, alerted, from) { const T = this.T, runV = S.spd[1], walkV = S.spd[0];
+      if (alerted && from && H.panic <= 0) this.stampede(H, from.x, from.z);
+      if ((dn.sepT = (dn.sepT || 0) - dt) <= 0) { dn.sepT = .3 + this.rng() * .1; let sx = 0, sz = 0; const rr = 2.2 + body(dn.sp, dn.size).H * .9;
+        for (const o of this.dinos) { if (o === dn || o.herd !== dn.herd || o.st === 'dead') continue; const dx = dn.x - o.x, dz = dn.z - o.z, d = Math.abs(dx) + Math.abs(dz); if (d < rr * 1.4 && d > 1e-3) { const w = (rr * 1.4 - d) / (rr * 1.4) / d; sx += dx * w; sz += dz * w; } }
+        dn.sepX = sx; dn.sepZ = sz; }
+      const cx = H.x - dn.x, cz = H.z - dn.z, cd = Math.hypot(cx, cz) || 1; let gx = 0, gz = 0, v = 0, st = 'graze';
+      if (H.panic > 0) { gx = Math.cos(H.fleeA) * 1.6; gz = Math.sin(H.fleeA) * 1.6; const k = Math.max(0, cd - H.spread * .8) / H.spread * .8; gx += cx / cd * k; gz += cz / cd * k; v = runV * (.86 + (dn.id % 7) * .025); st = 'flee'; }
+      else if (H.mode === 'move') { const tx = H.tx - dn.x, tz = H.tz - dn.z, td = Math.hypot(tx, tz) || 1; gx = tx / td; gz = tz / td; const k = Math.max(0, cd - H.spread * .6) / H.spread; gx += cx / cd * k; gz += cz / cd * k; v = walkV * (.75 + (dn.id % 5) * .04); st = 'walk'; }
+      else { if (cd > H.spread) { gx = cx / cd; gz = cz / cd; v = walkV * .7; st = 'walk'; } else { if (dn.timer <= 0) { dn.timer = 4 + this.rng() * 8; dn.wander = this.rng() < .3 ? this.rng() * 6.283 : null; } if (dn.wander != null) { gx = Math.cos(dn.wander) * .4; gz = Math.sin(dn.wander) * .4; v = walkV * .35; st = 'walk'; } } }
+      gx += (dn.sepX || 0) * 1.6; gz += (dn.sepZ || 0) * 1.6; const gl = Math.hypot(gx, gz);
+      if (gl > .05) { if (!v) { v = walkV * .4; st = 'walk'; } } else v = 0;
+      dn.st = st; this.turnMove(dn, gl > .05 ? Math.atan2(gz, gx) : dn.h, v, dt, st === 'flee' ? 2.6 : 1.6, false); }
+    // predators that aren't after a hunter stalk the nearest herd, rush it and pull down a straggler
+    preyThink(dn, S, dt) { if (dn.feedT > 0) { dn.feedT -= dt; dn.st = 'graze'; dn.v = 0; return true; } if (dn.preyCd > 0) { dn.preyCd -= dt; return false; }
+      let H = dn.preyH != null ? this.herds[dn.preyH] : null; if (!H || !H.n) { H = null; let bd = 220; for (const h of this.herds) { if (!h.n) continue; const d = Math.hypot(h.x - dn.x, h.z - dn.z); if (d < bd) { bd = d; H = h; } } if (!H) { dn.preyCd = 8; return false; } dn.preyH = H.id; dn.chaseT = 0; }
+      const runV = S.spd[1], walkV = S.spd[0], dH = Math.hypot(H.x - dn.x, H.z - dn.z);
+      if (dH > H.spread + 30 && !dn.preyId) { dn.st = 'stalk'; this.turnMove(dn, Math.atan2(H.z - dn.z, H.x - dn.x), walkV * .9, dt, 1.4, false); return true; }
+      let pr = dn.preyId ? this.dinos.find(d => d.id === dn.preyId && d.st !== 'dead') : null;
+      if (!pr) { let bd = 1e9; for (const d of this.dinos) if (d.herd === H.id && d.st !== 'dead') { const dd = Math.hypot(d.x - dn.x, d.z - dn.z); if (dd < bd) { bd = dd; pr = d; } } if (!pr) return false; dn.preyId = pr.id; this.stampede(H, dn.x, dn.z); this.emit({ k: 'roar', id: dn.id }); }
+      dn.chaseT = (dn.chaseT || 0) + dt; const dx = pr.x - dn.x, dz = pr.z - dn.z, dist = Math.hypot(dx, dz), reach = S.atk.reach * dn.size + body(pr.sp, pr.size).H * .6 + 1.5;
+      if (H.panic > 0 && H.panic < 3) H.panic = 3; // keep the herd running while it's chased
+      if (dist < reach) { dn.st = 'attack'; dn.v = 0; if (dn.atkT <= 0) { dn.atkT = S.atk.int; pr.hp -= S.atk.dmg * 3 * dn.size; if (pr.hp <= 0) { this.kill(pr, 'body', null); dn.feedT = 25 + this.rng() * 20; dn.preyId = null; dn.preyH = null; dn.preyCd = 30; } } return true; }
+      if (dn.chaseT > 16) { dn.preyId = null; dn.preyH = null; dn.preyCd = 35 + this.rng() * 20; return false; }
+      dn.st = 'charge'; this.turnMove(dn, Math.atan2(dz, dx), runV * .92, dt, 2.4, false); return true; }
     nearestPlayer(x, z) { let best = null, bd = Infinity; for (const p of this.alivePlayers()) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } } return [best, bd]; }
     alarm(x, z, radius, by) { if (radius <= 0) return; for (const dn of this.dinos) { if (dn.st === 'dead') continue; if (Math.hypot(dn.x - x, dn.z - z) < radius) { dn.alarm = 12; dn.aware = 1.6; if (by != null) { dn.sus = by; const p = this.players[by]; if (p) { dn.susX = p.x; dn.susZ = p.z; } } if (!dn.target && by) dn.target = by; } } }
     setAim(pid, a) { const p = this.players[pid]; if (!p) return; p.yaw = +a.yaw || 0; p.pitch = Math.max(-1.5, Math.min(1.5, +a.pitch || 0)); }
@@ -346,9 +390,9 @@
       const rec = { sp: dn.sp, kg: dn.kg, part, weak, trophy: dn.trophy, boss: dn.boss, name: dn.bossName || null, pts, cash };
       if (p) { p.score += pts; p.cash += cash; p.xp += xp; if (weak) p.weak++; p.kills.push(rec); }
       this.emit({ k: 'kill', id: dn.id, p: pid, part, pts, cash, weak, sp: dn.sp, kg: dn.kg, trophy: dn.trophy, boss: dn.boss });
-      if (this.mode !== 'versus') for (const g of this.goals) { if (g.have >= g.n) continue; if (!D.goalMatch(g.sp, dn.sp)) continue; if (g.trophy && !dn.trophy) continue; if (g.boss && !dn.boss) continue;
+      if (this.mode !== 'versus' && p) for (const g of this.goals) { if (g.have >= g.n) continue; if (!D.goalMatch(g.sp, dn.sp)) continue; if (g.trophy && !dn.trophy) continue; if (g.boss && !dn.boss) continue;
         if (g.req === 'weak' && !weak) continue; if (g.req === 'head' && part !== 'head') continue; g.have++; this.emit({ k: 'goal', goals: this.goals.map(g => g.have) }); break; }
-      if (!dn.boss && this.hunt.t !== 'survival') { const isGoal = this.mode === 'versus' || this.goals.some(g => D.goalMatch(g.sp, dn.sp)); this.respawnQ.push({ sp: dn.sp, at: this.t + (isGoal ? 6 + this.rng() * 8 : 25 + this.rng() * 15), trophy: dn.trophy && !this.goalsDone() }); }
+      if (!dn.boss && this.hunt.t !== 'survival' && dn.herd == null) { const isGoal = this.mode === 'versus' || this.goals.some(g => D.goalMatch(g.sp, dn.sp)); this.respawnQ.push({ sp: dn.sp, at: this.t + (isGoal ? 6 + this.rng() * 8 : 25 + this.rng() * 15), trophy: dn.trophy && !this.goalsDone() }); }
       this.checkEnd();
     }
     goalsDone() { return this.goals.length > 0 && this.goals.every(g => g.have >= g.n); }
@@ -371,6 +415,7 @@
       for (const p of Object.values(this.players)) { if (p.adren > 0) p.adren -= dt; if (p.down && p.down < 900) { p.down -= dt; if (p.down <= 0) { p.down = 0; p.hp = this.mode === 'versus' ? 100 : 50; this.emit({ k: 'up', p: p.id, hp: p.hp }); } } }
       // boss arrival
       if (this.bossT != null && this.bossT > 0) { this.bossT -= dt; if (this.bossT <= 0) { const bd = this.spawn(this.hunt.boss.sp, { boss: this.hunt.boss, minR: 170, maxR: 230 }); this.emit({ k: 'boss', id: bd.id, name: bd.bossName }); this.emit({ k: 'roar', id: bd.id }); } }
+      if (this.herds.length) this.herdStep(dt);
       // survival waves
       if (this.hunt.t === 'survival' && this.hunt.waves && this.mode !== 'versus') { // the next wave comes a few seconds after the last one is down
         for (const d of this.dinos) if (d.wave && d.st !== 'dead' && this.t - d.waveT > 75) { // a straggler that never closed in breaks off, so a wave can always end
@@ -399,7 +444,7 @@
         if (dn.st === 'dead') { dn.deadT += dt; if (dn.deadT > 45 && this.dinos.length > 12) this.dinos.splice(i, 1); continue; }
         if (dn.poison.length) { let pd = 0, by = null; dn.poison = dn.poison.filter(q => { q.t -= dt; pd += q.dps * dt; by = q.by; return q.t > 0; }); dn.ptick = (dn.ptick || 0) + pd; if (dn.ptick >= 5) { const a = Math.round(dn.ptick); dn.ptick = 0; dn.hp -= a; this.emit({ k: 'hit', id: dn.id, p: by, part: 'poison', dmg: a }); if (dn.hp <= 0) { this.kill(dn, 'body', by); continue; } } }
         this.think(dn, dt);
-        if (dn.st === 'gone') { this.dinos.splice(i, 1); if (this.hunt.t !== 'survival' && !dn.boss) this.respawnQ.push({ sp: dn.sp, at: this.t + 4, trophy: dn.trophy }); this.emit({ k: 'escape', id: dn.id, sp: dn.sp, trophy: dn.trophy }); }
+        if (dn.st === 'gone') { this.dinos.splice(i, 1); if (this.hunt.t !== 'survival' && !dn.boss && dn.herd == null) this.respawnQ.push({ sp: dn.sp, at: this.t + 4, trophy: dn.trophy }); this.emit({ k: 'escape', id: dn.id, sp: dn.sp, trophy: dn.trophy }); }
       }
       for (const dn of this.dinos) { if (!dn.hist) dn.hist = []; dn.hist.push([this.t, dn.x, dn.y, dn.z, dn.h, dn.alt || 0]); if (dn.hist.length > 14) dn.hist.shift(); }
       this.checkEnd();
@@ -451,6 +496,8 @@
         else { dn.st = 'attack'; v = 0; if (dn.atkT <= 0) { dn.atkT = S.atk.int; this.hurtPlayer(hostile, Math.round(S.atk.dmg * (dn.boss ? .8 : .85) * (dn.enraged ? 1.25 : 1)), dn); } }
         if (dn.boss && !dn.roared && dist < 170) { dn.roared = 1; this.emit({ k: 'roar', id: dn.id }); }
         if (beh === 'defensive' && !dn.hurt && dist > 70) { dn.target = null; dn.aware = .6; }
+      } else if (dn.herd != null && this.herds[dn.herd]) { this.herdThink(dn, this.herds[dn.herd], S, dt, alerted, susOk ? sus : (alerted ? np : null)); return;
+      } else if (beh === 'aggressive' && !dn.aggro && !dn.boss && this.herds.length && this.preyThink(dn, S, dt)) { return;
       } else if ((beh === 'skittish' || beh === 'passive' || beh === 'defensive') && alerted && (susOk || np)) {
         const from = susOk ? sus : np, away = Math.atan2(dn.z - from.z, dn.x - from.x);
         if (dn.fleeA == null || dn.timer <= 0) { dn.fleeA = away + (this.rng() - .5) * 1.2; dn.timer = 2 + this.rng() * 2;
@@ -485,7 +532,7 @@
       dn.x = nx; dn.z = nz; dn.y = T.h(nx, nz);
     }
     // compact network snapshot
-    snapshot() { return { t: +this.t.toFixed(2), tl: isFinite(this.timeLimit) ? this.timeLimit : 0, d: this.dinos.map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
+    snapshot() { return { t: +this.t.toFixed(2), tl: isFinite(this.timeLimit) ? this.timeLimit : 0, d: this.dinos.map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0) | (d.herd != null ? 8 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
       p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have) }; }
     drainEvents() { const e = this.events; this.events = []; return e; }
   }

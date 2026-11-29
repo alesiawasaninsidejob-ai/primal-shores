@@ -70,11 +70,11 @@
   };
   // ---------- REGIONS & HUNTS ----------
   const REGIONS = [
-    { id: 'fern', name: 'Fern Bay', desc: 'Lush lowland coast. A gentle start.', lvl: 1, pal: { grass: 0x5d8a3a, grass2: 0x7aa04a, rock: 0x8a8270, sand: 0xd8c890, sky: 0x9cc8ec, fog: 0xbcd8e8, sun: 0xfff2d8, tree: 0x2f6a2a, water: 0x2a7a9a }, time: 'day' },
-    { id: 'ash', name: 'Ashen Highlands', desc: 'Volcanic ridges under smoky skies.', lvl: 3, pal: { grass: 0x6a6a3a, grass2: 0x8a7a4a, rock: 0x4a4440, sand: 0x6a5a4a, sky: 0xc8a080, fog: 0xa08878, sun: 0xffc890, tree: 0x4a5a2a, water: 0x6a3a2a }, time: 'dusk' },
-    { id: 'marsh', name: 'Mangrove Marsh', desc: 'Steaming wetlands full of ambushers.', lvl: 6, pal: { grass: 0x3f6a3a, grass2: 0x5a7a3a, rock: 0x5a5a4a, sand: 0x6a6a4a, sky: 0xa8c0a8, fog: 0x98b098, sun: 0xf0f0c0, tree: 0x24502a, water: 0x3a5a4a }, time: 'humid' },
-    { id: 'frost', name: 'Frostpeak Isle', desc: 'Snowbound tundra and feathered killers.', lvl: 9, pal: { grass: 0xb8c4c8, grass2: 0xdfe8ec, rock: 0x6a7480, sand: 0xc0c8cc, sky: 0xc8d8ea, fog: 0xdde6ee, sun: 0xf0f4ff, tree: 0x2a4a3a, water: 0x3a5a7a }, time: 'snow' },
-    { id: 'titan', name: 'Titan Caldera', desc: 'A lost crater where the giants rule.', lvl: 11, pal: { grass: 0x6a5a2a, grass2: 0x8a6a3a, rock: 0x3a2a26, sand: 0x8a6040, sky: 0xe07850, fog: 0xa05a40, sun: 0xffa070, tree: 0x3a4a1a, water: 0xa04020 }, time: 'red' }
+    { id: 'fern', herds: [['galli', 36], ['para', 24]], name: 'Fern Bay', desc: 'Lush lowland coast. A gentle start.', lvl: 1, pal: { grass: 0x5d8a3a, grass2: 0x7aa04a, rock: 0x8a8270, sand: 0xd8c890, sky: 0x9cc8ec, fog: 0xbcd8e8, sun: 0xfff2d8, tree: 0x2f6a2a, water: 0x2a7a9a }, time: 'day' },
+    { id: 'ash', herds: [['pachy', 26], ['trike', 18]], name: 'Ashen Highlands', desc: 'Volcanic ridges under smoky skies.', lvl: 3, pal: { grass: 0x6a6a3a, grass2: 0x8a7a4a, rock: 0x4a4440, sand: 0x6a5a4a, sky: 0xc8a080, fog: 0xa08878, sun: 0xffc890, tree: 0x4a5a2a, water: 0x6a3a2a }, time: 'dusk' },
+    { id: 'marsh', herds: [['galli', 30], ['brachi', 15]], name: 'Mangrove Marsh', desc: 'Steaming wetlands full of ambushers.', lvl: 6, pal: { grass: 0x3f6a3a, grass2: 0x5a7a3a, rock: 0x5a5a4a, sand: 0x6a6a4a, sky: 0xa8c0a8, fog: 0x98b098, sun: 0xf0f0c0, tree: 0x24502a, water: 0x3a5a4a }, time: 'humid' },
+    { id: 'frost', herds: [['edmo', 34], ['styra', 18]], name: 'Frostpeak Isle', desc: 'Snowbound tundra and feathered killers.', lvl: 9, pal: { grass: 0xb8c4c8, grass2: 0xdfe8ec, rock: 0x6a7480, sand: 0xc0c8cc, sky: 0xc8d8ea, fog: 0xdde6ee, sun: 0xf0f4ff, tree: 0x2a4a3a, water: 0x3a5a7a }, time: 'snow' },
+    { id: 'titan', herds: [['trike', 22], ['argo', 15]], name: 'Titan Caldera', desc: 'A lost crater where the giants rule.', lvl: 11, pal: { grass: 0x6a5a2a, grass2: 0x8a6a3a, rock: 0x3a2a26, sand: 0x8a6040, sky: 0xe07850, fog: 0xa05a40, sun: 0xffa070, tree: 0x3a4a1a, water: 0xa04020 }, time: 'red' }
   ];
   // t: kill | trophy | cull | survival | boss   (no hunt has a clock: hunts end on objective, death or quit; only versus races are timed)
   // goal: [{sp, n, req}] req: 'weak' (head/heart kill) | 'head' ; spawn: [[sp,count]] ; waves: survival waves, each starts once the last one is down
