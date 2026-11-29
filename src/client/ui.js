@@ -185,10 +185,10 @@
   // ---------- multiplayer ----------
   let room = null, mpMode = 'coop', mpHunt = 'f1';
   const online = () => NET.connected;
-  RENDER.mp = () => { const opts = D.HUNTS.filter(huntOpen); if (!opts.find(h => h.id === mpHunt)) mpHunt = opts[0].id; const auto = /^https?:/.test(location.protocol);
+  RENDER.mp = () => { const opts = D.HUNTS.filter(huntOpen); if (!opts.find(h => h.id === mpHunt)) mpHunt = opts[0].id; const auto = NET.resolve('').replace(/^ws/, 'http').replace(/\/ws$/, '').replace(/^https?:\/\//, '');
     $('#s-mp').innerHTML = `<div class="hdr"><button class="back" data-go="title">‹</button><h1>Multiplayer</h1></div><div class="mpgrid">
       <div class="card"><h3>Your hunter</h3><label>Name <input id="mpName" maxlength="14" value="${esc(save.name)}"></label>
-       <label>Server ${auto ? '<small class="dim">(this site)</small>' : ''}<input id="mpServer" placeholder="${auto ? location.host : 'your-server.onrender.com'}" value="${esc(save.server)}"></label><p id="mpStatus" class="dim">${online() ? 'Connected' : 'Not connected'}</p></div>
+       <label>Server <small class="dim">(leave empty for ${esc(auto)})</small><input id="mpServer" placeholder="${esc(auto)}" value="${esc(save.server)}"></label><p id="mpStatus" class="dim">${online() ? 'Connected' : 'Not connected'}</p></div>
       <div class="card"><h3>Create a room</h3><div class="seg"><button class="${mpMode === 'coop' ? 'on' : ''}" data-m="coop">Co-op</button><button class="${mpMode === 'versus' ? 'on' : ''}" data-m="versus">Versus</button></div>
        <p class="dim">${mpMode === 'coop' ? 'Co-op: 2–4 hunters share the hunt objectives. Dinos get tougher with more players.' : 'Versus: everyone hunts the same island for ' + D.VERSUS_TIME / 60 + ' minutes. Most points wins. Clean kills ×1.5, trophies ×2.'}</p>
        <label>Hunt <select id="mpHunt">${opts.map(h => `<option value="${h.id}" ${h.id === mpHunt ? 'selected' : ''}>${D.REGIONS.find(r => r.id === h.region).name} — ${h.name}</option>`).join('')}</select></label>

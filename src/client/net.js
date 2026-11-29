@@ -1,10 +1,12 @@
 // WebSocket client for online rooms.
 (function () {
   'use strict';
-  const N = { ws: null, handlers: {}, connected: false, id: null, url: '' };
+  const N = { ws: null, handlers: {}, connected: false, id: null, url: '', DEFAULT: 'https://primal-shores.onrender.com' };
   N.on = (t, fn) => { N.handlers[t] = fn; };
   N.resolve = (custom) => { let u = (custom || '').trim();
-    if (!u && /^https?:/.test(location.protocol)) u = location.origin;
+    // served by the game server itself (Render or a local test server with a port) -> same origin; otherwise (file://, app WebView) -> the public server
+    if (!u && /^https?:/.test(location.protocol) && (location.port || !/^(localhost|127\.0\.0\.1)$/.test(location.hostname))) u = location.origin;
+    if (!u) u = N.DEFAULT;
     if (!u) return '';
     if (!/^[a-z]+:\/\//i.test(u)) u = 'https://' + u;
     u = u.replace(/^http/i, 'ws').replace(/\/+$/, ''); return u + '/ws'; };
