@@ -46,9 +46,9 @@
     $$('#s-map .hunt').forEach(b => b.onclick = () => { AU.ui(); const h = SIM.huntById(b.dataset.h); if (!huntOpen(h)) { toast(regionOpen(mapRegion) ? 'Complete the previous hunt first' : 'Region locked', 'warn'); return; } brief(h); });
     drawIsland($('#islandMap'), mapRegion, hs);
   };
-  function drawIsland(c, ri, hs) { const R = D.REGIONS[ri], T = SIM.terrain(SIM.strSeed(R.id + ':map') % 100000), g = c.getContext('2d'), W = c.width, img = g.createImageData(W, W), pal = R.pal;
+  function drawIsland(c, ri, hs) { const R = D.REGIONS[ri], T = SIM.terrain(SIM.strSeed(R.id + ':map') % 100000, ri), g = c.getContext('2d'), W = c.width, img = g.createImageData(W, W), pal = R.pal;
     const col = (h) => { const cc = new THREE.Color(h < SIM.WATER ? pal.water : (h < SIM.WATER + 1.2 ? pal.sand : (h > 30 ? pal.rock : pal.grass))); if (h >= SIM.WATER + 1.2 && h <= 30) cc.lerp(new THREE.Color(pal.grass2), Math.min(1, (h - 4) / 26)); if (h < SIM.WATER) cc.multiplyScalar(.7 + Math.max(-.3, h / 40)); return cc; };
-    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const wx = (x / W - .5) * 640, wz = (y / W - .5) * 640, h = T.h(wx, wz), hx = T.h(wx + 3, wz); const cc = col(h).multiplyScalar(1 + (hx - h) * .06); const k = (y * W + x) * 4; img.data[k] = cc.r * 255; img.data[k + 1] = cc.g * 255; img.data[k + 2] = cc.b * 255; img.data[k + 3] = 255; }
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const wx = (x / W - .5) * 940, wz = (y / W - .5) * 940, h = T.h(wx, wz), hx = T.h(wx + 3, wz); const cc = col(h).multiplyScalar(1 + (hx - h) * .06); const k = (y * W + x) * 4; img.data[k] = cc.r * 255; img.data[k + 1] = cc.g * 255; img.data[k + 2] = cc.b * 255; img.data[k + 3] = 255; }
     g.putImageData(img, 0, 0); g.font = 'bold 13px sans-serif'; g.textAlign = 'center';
     hs.forEach((h, i) => { const a = i / hs.length * Math.PI * 2 - Math.PI / 2, r = h.t === 'boss' ? 0 : W * .3; const x = W / 2 + Math.cos(a) * r, y = W / 2 + Math.sin(a) * r, s = save.hunts[h.id] || {};
       g.fillStyle = s.done ? '#ffd040' : (huntOpen(h) ? '#ffffff' : '#777'); g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, h.t === 'boss' ? 14 : 10, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#000'; g.fillText(h.t === 'boss' ? '☠' : String(i + 1), x, y + 5); }); }
@@ -149,8 +149,8 @@
     $$('#s-lodge .trophy[data-sp]').forEach(b => b.onclick = () => { AU.ui(); openTrophy(b.dataset.sp); });
     $('#lvClose').onclick = () => { $('#lodgeView').classList.add('hidden'); lodge = null; menuScene(bestRegion()); };
     previews(); };
-  function lodgeScene(sp) { const sc = new THREE.Scene(); sc.background = new THREE.Color(0x2a1a10); sc.fog = new THREE.Fog(0x2a1a10, 30, 90);
-    sc.add(new THREE.HemisphereLight(0xffe0b0, 0x402010, .8)); const l = new THREE.DirectionalLight(0xffd8a0, .9); l.position.set(10, 20, 10); sc.add(l);
+  function lodgeScene(sp) { const sc = new THREE.Scene(); sc.background = new THREE.Color(0x2a1a10); sc.fog = new THREE.Fog(0x2a1a10, 30, 90); sc.environment = WR.scene.environment;
+    sc.add(new THREE.HemisphereLight(0xffe0b0, 0x402010, .9)); const l = new THREE.DirectionalLight(0xffd8a0, 2.2); l.position.set(10, 20, 10); sc.add(l); const l2 = new THREE.PointLight(0xffa860, 1.2, 60, 2); l2.position.set(-8, 6, 8); sc.add(l2);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ color: 0x6a4024 })); floor.rotation.x = -Math.PI / 2; sc.add(floor);
     for (let i = -6; i <= 6; i++) { const plank = new THREE.Mesh(new THREE.BoxGeometry(.1, .02, 80), new THREE.MeshLambertMaterial({ color: 0x4a2a14 })); plank.position.set(i * 3, .01, 0); sc.add(plank); }
     const wall = new THREE.Mesh(new THREE.BoxGeometry(80, 30, 1), new THREE.MeshLambertMaterial({ color: 0x7a4a28 })); wall.position.set(0, 15, -18); sc.add(wall);
@@ -174,13 +174,14 @@
      <label>Hunter name <input id="stName" maxlength="14" value="${esc(save.name)}"></label>
      <label>Music <input type="range" id="stMus" min="0" max="100" value="${s.music * 100}"></label><label>Sound effects <input type="range" id="stSfx" min="0" max="100" value="${s.sfx * 100}"></label>
      <label>Aim sensitivity <input type="range" id="stSens" min="30" max="250" value="${s.sens * 100}"></label><label class="chk"><input type="checkbox" id="stInv" ${s.invert ? 'checked' : ''}> Invert vertical aim</label>
-     <label>Graphics <select id="stQ">${['low', 'med', 'high'].map(q => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${{ low: 'Low (fastest)', med: 'Medium', high: 'High' }[q]}</option>`).join('')}</select></label>
-     <p class="dim">Controls: drag anywhere to aim · FIRE to shoot (drag on it to aim while firing) · ◎ scope + zoom slider · ⟳ reload · weapon name to switch · ◀ ▶ change stand. Keyboard: Space fire, E scope, R reload, Q switch, 1-3 items, A/D stands, wheel zoom.</p>
+     <label>Graphics <select id="stQ">${['auto', 'low', 'med', 'high'].map(q => `<option value="${q}" ${(s.quality || 'auto') === q ? 'selected' : ''}>${{ auto: 'Auto (' + ({ low: 'Low', med: 'Medium', high: 'High' }[WR.detected] || 'detect') + ')', low: 'Low (fastest)', med: 'Medium', high: 'High (shadows, bloom)' }[q]}</option>`).join('')}</select></label>
+     ${G.fullscreenOk() ? '<button class="btn ghost" id="stFs">Fullscreen / lock landscape</button>' : ''}
+     <p class="dim">Controls: left side of the screen = move (virtual stick) · drag on the right = look · FIRE shoots (drag on it to aim) · ◎ scope + zoom slider · ⟳ reload · weapon name to switch · ⤓ crouch (quiet, harder to see) · » sprint (loud) · Climb when next to a stand. Keyboard: WASD move, mouse drag look, Shift sprint, C crouch, E climb, Space fire, Z / right-click scope, R reload, Q switch, 1-3 items, wheel zoom.</p>
      <button class="btn ghost" id="stReset">Reset progress</button></div>`;
     $('#stName').onchange = e => { save.name = e.target.value.replace(/[<>]/g, '').trim().slice(0, 14) || 'Hunter'; persist(); };
     $('#stMus').oninput = e => { s.music = e.target.value / 100; AU.setVol(s.music, null); persist(); }; $('#stSfx').oninput = e => { s.sfx = e.target.value / 100; AU.setVol(null, s.sfx); persist(); };
     $('#stSens').oninput = e => { s.sens = e.target.value / 100; persist(); }; $('#stInv').onchange = e => { s.invert = e.target.checked; persist(); };
-    $('#stQ').onchange = e => { s.quality = e.target.value; persist(); WR.setQuality(s.quality); toast('Applies fully on the next hunt'); };
+    $('#stQ').onchange = e => { s.quality = e.target.value; s.qChosen = true; persist(); WR.setQuality(s.quality === 'auto' ? WR.detected : s.quality); toast('Graphics: ' + e.target.selectedOptions[0].textContent); }; const fsb = $('#stFs'); if (fsb) fsb.onclick = () => G.toggleFullscreen();
     $('#stReset').onclick = () => modal('<h2>Reset all progress?</h2><p>This deletes your weapons, trophies and currency on this device.</p>', [{ t: 'Cancel' }, { t: 'Reset', cls: 'danger', fn: () => { save = fresh(); persist(); show('title'); } }]); };
   // ---------- multiplayer ----------
   let room = null, mpMode = 'coop', mpHunt = 'f1';
@@ -210,6 +211,7 @@
     G.start({ hunt: m.hunt, mode: m.mode, save, net: NET, seed: m.seed, players: m.players, me, onEnd: (res, extra) => { G.netMode = false; if (!res) { NET.send({ t: 'lobby' }); backToMenu('lobby'); return; } } }); });
   NET.on('snap', (m) => { if (G.active && G.netMode) G.netSnap(m.s); });
   NET.on('ev', (m) => { if (G.active && G.netMode) G.netEvents(m.e); });
+  NET.on('pos', (m) => { if (G.active && G.netMode) G.netPos(m); });
   NET.on('end', (m) => { const go = () => { G.netMode = false; $('#ui').classList.remove('hidden'); results(m.result, NET.id, m.board); };
     if (G.active && G.netMode && G.S) { G.S.onEnd = () => go(); G.netEvents([{ k: 'end', result: m.result }]); } else go(); });
   RENDER.lobby = () => { if (!room) return show('mp'); const isHost = room.host === NET.id, h = SIM.huntById(room.hunt), mine = room.players.find(p => p.id === NET.id);
@@ -232,15 +234,21 @@
     const seed = SIM.strSeed(R.id + ':menu') % 100000; WR.load(seed, ri); const m = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, players: [{ id: 1, name: 'cam' }] });
     m.players[1].down = 999; m.dinos.forEach(d => { d.aggro = false; }); // a peaceful valley
     const herd = Object.keys(D.SPECIES).filter(s => D.HUNTS.some(h => h.region === R.id && h.spawn.some(x => x[0] === s)) && D.SPECIES[s].beh !== 'flyer').slice(0, 3);
-    herd.forEach(sp => { for (let i = 0; i < 2; i++) m.spawn(sp, { minR: 50, maxR: 110 }); });
+    herd.forEach(sp => { for (let i = 0; i < 2; i++) m.spawn(sp, { at: (() => { for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, r = 40 + Math.random() * 60, x = Math.cos(a) * r, z = Math.sin(a) * r; if (m.T.h(x, z) > SIM.WATER + 1) return [x, z]; } return [50, 0]; })() }); });
     menuBg = { ri, m, t: 0 }; G.menuFrame = menuFrame; G.startLoop(); }
   function menuFrame(dt) { if (!menuBg) return; const b = menuBg; b.t += dt; b.m.t = 0; b.m.step(dt); b.m.drainEvents(); for (const d of b.m.dinos) { if (d.st === 'charge' || d.st === 'attack') { d.st = 'walk'; d.target = null; d.alarm = 0; } }
-    const sn = b.m.snapshot(); WR.syncDinos(sn.d.filter(r => r[6] !== 3 && r[6] !== 4), dt, b.t); const a = b.t * .04 + 1; WR.setStand(-1); WR.setView({ x: Math.cos(a) * 30, y: b.m.T.h(Math.cos(a) * 30, Math.sin(a) * 30) + 14, z: Math.sin(a) * 30 }, a + Math.PI * .75, -.12, WR.baseFov() + 5); WR.updateViewModel(dt, b.t, false, 0); WR.setViewModel(null); WR.updateFx(dt); WR.render(); }
+    const sn = b.m.snapshot(); WR.syncDinos(sn.d.filter(r => r[6] !== 3 && r[6] !== 4), dt, b.t); const a = b.t * .04 + 1, cx = Math.cos(a) * 30, cz = Math.sin(a) * 30; WR.setView({ x: cx, y: Math.max(b.m.T.h(cx, cz), SIM.WATER) + 9, z: cz }, a + Math.PI * .75, -.1, WR.baseFov() + 5); WR.updateViewModel(dt, b.t, false, 0); WR.setViewModel(null); WR.updateFx(dt); WR.render(); }
   // ---------- boot ----------
-  function boot() { load(); WR.init($('#gl')); WR.setQuality(save.settings.quality); AU.setVol(save.settings.music, save.settings.sfx);
+  // fullscreen + landscape lock (web); the Android app rotates freely with the sensor
+  G.fullscreenOk = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !window.Capacitor;
+  G.toggleFullscreen = async () => { const d = document, el = d.documentElement; try { if (!(d.fullscreenElement || d.webkitFullscreenElement)) { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen());
+        try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { toast('Rotate your phone to landscape'); } }
+      else { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} await (d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen()); } } catch (e) { toast('Fullscreen is not available here', 'warn'); } setTimeout(() => WR.resize(), 200); };
+  function boot() { load(); if (!save.settings.qChosen) save.settings.quality = 'auto'; WR.detected = WR.detectQuality(); WR.init($('#gl'), save.settings.quality === 'auto' ? WR.detected : save.settings.quality); AU.setVol(save.settings.music, save.settings.sfx);
     document.addEventListener('pointerdown', function first() { AU.init(); if (!G.active) AU.setMode('menu'); document.removeEventListener('pointerdown', first); });
     $('#s-title').innerHTML = `<div class="logo"><div class="t1">PRIMAL</div><div class="t2">SHORES</div><div class="t3">Big-game dinosaur hunting</div></div>
-      <div class="menu"><button class="btn big" data-go="map">HUNT</button><button class="btn" data-go="mp">MULTIPLAYER</button><button class="btn" data-go="armory">ARMORY</button><button class="btn" data-go="lodge">TROPHY LODGE</button><button class="btn" data-go="store">OUTFITTER</button><button class="btn ghost" data-go="settings">SETTINGS</button></div><div class="ver">v1.0 · offline single-player · online rooms</div>`;
+      <div class="menu"><button class="btn big" data-go="map">HUNT</button><button class="btn" data-go="mp">MULTIPLAYER</button><button class="btn" data-go="armory">ARMORY</button><button class="btn" data-go="lodge">TROPHY LODGE</button><button class="btn" data-go="store">OUTFITTER</button><button class="btn ghost" data-go="settings">SETTINGS</button>${G.fullscreenOk() ? '<button class="btn ghost sm" id="tFs">⛶ Fullscreen landscape</button>' : ''}</div><div class="ver">v1.0 · offline single-player · online rooms</div>`;
+    const tfs = $('#tFs'); if (tfs) tfs.onclick = () => G.toggleFullscreen();
     mapRegion = bestRegion(); show('title'); G.startLoop();
     window.__ps = { get save() { return save; }, set save(v) { save = v; persist(); }, show, startSolo, G, NET, results: () => lastRes, persist };
   }

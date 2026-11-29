@@ -91,6 +91,7 @@
   function coin() { if (!ctx) return; const t = now(); osc('square', 1318, t, .05, .04, sfx, { a: .001, s: .3, r: .05 }); osc('square', 1760, t + .06, .1, .04, sfx, { a: .001, s: .3, r: .1 }); }
   function sting(win) { if (!ctx) return; const t = now(); const seq = win ? [62, 66, 69, 74] : [62, 61, 58, 57]; seq.forEach((n, i) => { osc('sawtooth', N(n), t + i * .16, win && i === 3 ? 1.2 : .3, .07, sfx, { lp: 2400, a: .01, s: .6, r: .4 }); osc('triangle', N(n - 12), t + i * .16, .3, .08, sfx, { a: .01, r: .3 }); }); }
   function heartbeat() { if (!ctx) return; const t = now(); osc('sine', 60, t, .08, .3, sfx, { slide: 40, a: .005, s: .2, r: .1 }); osc('sine', 55, t + .2, .08, .22, sfx, { slide: 38, a: .005, s: .2, r: .1 }); }
-  Object.assign(A, { init, setMode, setVol, shot, boom, rocket, reload, dry, hit, thud, roar, hurt, heal, power, ui, coin, sting, heartbeat, ctx: () => ctx });
+  function footstep(k, wet) { if (!ctx) return; noise(now(), .07, .045 * (k || 1), sfx, { type: wet ? 'bandpass' : 'lowpass', f: wet ? 900 : 520, r: .06 }); }
+  Object.assign(A, { step: footstep, init, setMode, setVol, shot, boom, rocket, reload, dry, hit, thud, roar, hurt, heal, power, ui, coin, sting, heartbeat, ctx: () => ctx });
   window.PS_AUDIO = A;
 })();

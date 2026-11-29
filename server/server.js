@@ -63,10 +63,14 @@ wss.on('connection', (ws) => {
       case 'hunt': if (r && r.host === c.id && !r.match && SIM.huntById(m.hunt)) { r.hunt = m.hunt; broadcastRoom(r); } break;
       case 'mode': if (r && r.host === c.id && !r.match) { r.mode = m.mode === 'versus' ? 'versus' : 'coop'; broadcastRoom(r); } break;
       case 'start': if (r && r.host === c.id && !r.match) startMatch(r); else if (r && r.match) send(ws, { t: 'err', msg: 'A match is already running' }); break;
-      case 'aim': if (r && r.match && me && me.inMatch && fin(m.y) && fin(m.p)) r.match.setAim(c.id, { yaw: m.y, pitch: m.p, stand: (m.s | 0) % 3 }); break;
+      case 'aim': if (r && r.match && me && me.inMatch && fin(m.y) && fin(m.p)) r.match.setAim(c.id, { yaw: m.y, pitch: m.p }); break;
+      case 'mv': if (r && r.match && me && me.inMatch && fin(m.x) && fin(m.z) && fin(m.y) && fin(m.p)) { r.match.setAim(c.id, { yaw: m.y, pitch: m.p });
+          // server-side validation: speed limit, terrain/obstacle collision and map bounds; correct the client when its claim is rejected
+          if (r.match.claimPos(c.id, +m.x, +m.z, { crouch: !!m.c, sprint: !!m.r }, now / 1000)) { const p = r.match.players[c.id]; if (p && (!me.lastFix || now - me.lastFix > 250)) { me.lastFix = now; send(ws, { t: 'pos', x: +p.x.toFixed(2), z: +p.z.toFixed(2), s: p.stand }); } } } break;
+      case 'climb': if (r && r.match && me && me.inMatch) r.match.climb(c.id); break;
       case 'shot': if (r && r.match && me && me.inMatch && D.WEAPONS[m.w] && Array.isArray(m.d) && m.d.length === 3 && m.d.every(fin)) {
           const lv = {}; if (m.lv && typeof m.lv === 'object') for (const k of Object.keys(D.UPGRADES)) lv[k] = Math.max(0, Math.min(D.MAX_UP, m.lv[k] | 0));
-          r.match.shoot(c.id, { w: m.w, lv, d: m.d, s: m.s | 0, vt: fin(m.vt) ? m.vt : 0 }); } break;
+          r.match.shoot(c.id, { w: m.w, lv, d: m.d, o: Array.isArray(m.o) && m.o.length === 3 && m.o.every(fin) ? m.o : null, s: m.s | 0, vt: fin(m.vt) ? m.vt : 0 }); } break;
       case 'use': if (r && r.match && me && me.inMatch && (m.item === 'medkit' || m.item === 'adren')) { if (m.item === 'medkit') { if (r.match.t - me.lastMed < 3) return; me.lastMed = r.match.t; } r.match.useItem(c.id, m.item); } break;
       case 'leaveMatch': if (r && me && me.inMatch) { me.inMatch = false; if (r.match) { r.match.removePlayer(c.id); if (!Object.keys(r.match.players).length) r.match = null; } broadcastRoom(r); } break;
       case 'lobby': if (r) send(ws, roomView(r)); break;

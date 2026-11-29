@@ -240,7 +240,7 @@
     // climb into the nearest stand, or climb down
     climb(pid) { const p = this.players[pid]; if (!p || p.down || this.over) return false; const T = this.T;
       if (p.stand >= 0) { const st = T.stands[p.stand]; let bx = st.x + 3.4, bz = st.z; for (let k = 0; k < 8; k++) { const a = p.yaw + Math.PI + k * .8, x = st.x + Math.cos(a) * 3.4, z = st.z + Math.sin(a) * 3.4; if (T.h(x, z) > WATER - .5 && pushOut(T, x, z, .4)[0] === x) { bx = x; bz = z; break; } }
-        p.stand = -1; p.x = bx; p.z = bz; this.placeEye(p); this.emit({ k: 'climb', p: pid, s: -1 }); return true; }
+        p.stand = -1; p.x = bx; p.z = bz; this.placeEye(p); this.emit({ k: 'climb', p: pid, s: -1, x: +bx.toFixed(2), z: +bz.toFixed(2) }); return true; }
       let bi = -1, bd = 4.2; T.stands.forEach((st, i) => { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; bi = i; } });
       if (bi < 0) return false; p.stand = bi; p.crouch = false; this.placeEye(p); this.emit({ k: 'climb', p: pid, s: bi }); return true; }
     nearStand(pid) { const p = this.players[pid]; if (!p) return -1; let bi = -1, bd = 4.2; this.T.stands.forEach((st, i) => { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; bi = i; } }); return bi; }
