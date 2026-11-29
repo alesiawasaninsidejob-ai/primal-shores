@@ -134,7 +134,7 @@
     if (cls === 'bow') { p.push(place(cyl(.012, .012, .9, wd), .0, 0, 0), place(box(.004, .9, .004, 0xdddddd), .0, 0, .09)); p.push(place(cyl(.004, .004, .7, 0x999999), 0, .0, -.2, Math.PI / 2, 0, 0)); p.push(place(cone(.012, .04, 0x777777, 4), 0, 0, -.57, -Math.PI / 2, 0, 0)); }
     else if (cls === 'heavy') { p.push(place(cyl(.07, .07, .9, 0x4a5a3a, 8), 0, 0, -.2, Math.PI / 2, 0, 0), place(box(.08, .14, .12, dk), 0, -.1, .05), place(box(.04, .06, .14, mt), 0, .08, -.05)); }
     else { const len = cls === 'sniper' ? .95 : (cls === 'shotgun' ? .75 : .7); p.push(place(cyl(.014, .016, len, mt, 6), 0, .02, -len / 2 - .05, Math.PI / 2, 0, 0), place(box(.06, .08, .42, cls === 'assault' ? dk : wd), 0, -.01, .1), place(box(.05, .14, .06, dk), 0, -.09, .02), place(box(.05, .12, .22, wd), 0, -.04, .38));
-      if (cls === 'sniper' || cls === 'assault') p.push(place(cyl(.03, .03, .26, dk, 8), 0, .085, -.08, Math.PI / 2, 0, 0)); if (cls === 'assault') p.push(place(box(.04, .16, .06, dk), 0, -.12, -.1, .25, 0, 0)); if (cls === 'shotgun') p.push(place(cyl(.014, .016, len, mt, 6), 0, .05, -len / 2 - .05, Math.PI / 2, 0, 0)); }
+      if (cls === 'sniper' || cls === 'assault') p.push(place(cyl(.021, .021, .22, dk, 8), 0, .07, -.08, Math.PI / 2, 0, 0)); if (cls === 'assault') p.push(place(box(.04, .16, .06, dk), 0, -.12, -.1, .25, 0, 0)); if (cls === 'shotgun') p.push(place(cyl(.014, .016, len, mt, 6), 0, .05, -len / 2 - .05, Math.PI / 2, 0, 0)); }
     const m = new THREE.Mesh(merge(p), MAT); m.renderOrder = 5; return m; }
   window.PS_MODELS = { makeDino, animDino, treeGeo, rockGeo, fernGeo, standGeo, hunterModel, viewModel, merge, colorGeo, place, MAT, MAT_SMOOTH, PART_COL };
 })();

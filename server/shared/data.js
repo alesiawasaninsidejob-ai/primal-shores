@@ -6,7 +6,7 @@
   // p: plan params (n neck, r neck rise, hl head, tl tail, b bulk)  feats: visual extras (+armor hitboxes)
   const SPECIES = {
     galli:   { name: 'Gallimimus', plan: 'theropod', H: 1.6, hp: 120, spd: [3, 13], beh: 'skittish', value: 260, xp: 20, kg: [300, 480], col: [0x8a7b4f, 0xd8cba0, 0x5d5232], p: { n: 1.6, hl: .6, tl: 1, b: .7 }, feats: ['beak'], pitch: 1.7 },
-    para:    { name: 'Parasaurolophus', plan: 'theropod', H: 2.2, hp: 320, spd: [2.2, 9], beh: 'skittish', value: 420, xp: 30, kg: [2300, 3600], col: [0x5f7d4a, 0xcdbb8a, 0x8a4a2a], p: { n: 1, hl: 1, tl: 1, b: 1.15 }, feats: ['crest'], pitch: .9 },
+    para:    { name: 'Parasaurolophus', plan: 'theropod', H: 2.2, hp: 280, spd: [2.2, 9], beh: 'skittish', value: 420, xp: 30, kg: [2300, 3600], col: [0x5f7d4a, 0xcdbb8a, 0x8a4a2a], p: { n: 1, hl: 1, tl: 1, b: 1.15 }, feats: ['crest'], pitch: .9 },
     dilo:    { name: 'Dilophosaurus', plan: 'theropod', H: 1.4, hp: 180, spd: [3, 10], beh: 'aggressive', detect: 110, atk: { dmg: 9, int: 1.1, reach: 3.2 }, value: 380, xp: 30, kg: [350, 500], col: [0x6f8a3a, 0xe0d090, 0xc04020], p: { n: .6, hl: .9, tl: 1, b: .8 }, feats: ['dcrest'], pitch: 1.4 },
     stego:   { name: 'Stegosaurus', plan: 'quad', H: 2.2, hp: 700, spd: [1.8, 6], beh: 'defensive', atk: { dmg: 22, int: 1.6, reach: 5 }, value: 900, xp: 60, kg: [4500, 6800], col: [0x6b6e3e, 0xbcb487, 0xa8502a], p: { n: .3, r: -.3, hl: .55, tl: 1.1, b: 1, back: .35 }, feats: ['plates', 'spikes'], pitch: .7 },
     allo:    { name: 'Allosaurus', plan: 'theropod', H: 2.6, hp: 1100, spd: [2.6, 9.5], beh: 'aggressive', detect: 150, atk: { dmg: 24, int: 1.3, reach: 5.5 }, value: 1500, xp: 90, kg: [1800, 2600], col: [0x7a5a3a, 0xd2b48c, 0x4a2e1e], p: { n: .7, hl: 1.1, tl: 1.05, b: 1 }, feats: ['brow'], pitch: .6 },
@@ -17,15 +17,15 @@
     rex:     { name: 'Tyrannosaurus', plan: 'theropod', H: 3.4, hp: 3200, spd: [2.5, 8.5], beh: 'aggressive', detect: 190, atk: { dmg: 42, int: 1.5, reach: 7 }, value: 3800, xp: 200, kg: [6800, 9500], col: [0x5a4a36, 0xc0a880, 0x2e241a], p: { n: .5, hl: 1.35, tl: 1.05, b: 1.25 }, pitch: .35 },
     raptor:  { name: 'Velociraptor', plan: 'raptor', H: .9, hp: 110, spd: [3.5, 15], beh: 'aggressive', detect: 140, atk: { dmg: 7, int: .7, reach: 2.2 }, value: 300, xp: 25, kg: [18, 32], col: [0x8a5a2a, 0xe8d0a0, 0x3a2a1a], p: { n: .7, hl: .9, tl: 1.2, b: .75 }, feats: ['feathers'], pitch: 2.2 },
     bary:    { name: 'Baryonyx', plan: 'theropod', H: 2.3, hp: 1000, spd: [2.4, 9], beh: 'aggressive', detect: 130, atk: { dmg: 22, int: 1.2, reach: 5 }, value: 1400, xp: 85, kg: [1400, 2000], col: [0x4a6a5a, 0xc8d0b0, 0x2a3a30], p: { n: .9, hl: 1.4, tl: 1.1, b: .9 }, feats: ['snout'], pitch: .75 },
-    brachi:  { name: 'Brachiosaurus', plan: 'quad', H: 5.5, hp: 4200, spd: [1.4, 3.5], beh: 'passive', value: 3000, xp: 150, kg: [28000, 45000], col: [0x6a7a6a, 0xc0c8b0, 0x4a5a4a], p: { n: 2.6, r: 2.4, hl: .45, tl: 1.3, b: .85, front: 1.25 }, pitch: .25 },
+    brachi:  { name: 'Brachiosaurus', plan: 'quad', H: 5.5, hp: 3000, spd: [1.4, 3.5], beh: 'passive', value: 3000, xp: 150, kg: [28000, 45000], col: [0x6a7a6a, 0xc0c8b0, 0x4a5a4a], p: { n: 2.6, r: 2.4, hl: .45, tl: 1.3, b: .85, front: 1.25 }, pitch: .25 },
     ptera:   { name: 'Pteranodon', plan: 'ptero', H: 1.0, hp: 150, spd: [9, 18], beh: 'flyer', detect: 200, atk: { dmg: 10, int: 1.5, reach: 3.5 }, value: 520, xp: 40, kg: [20, 45], col: [0x7a6a5a, 0xe0d8c8, 0xb04a2a], p: { hl: 1 }, feats: ['pcrest'], pitch: 2.6 },
     spino:   { name: 'Spinosaurus', plan: 'theropod', H: 3.2, hp: 3000, spd: [2.4, 8], beh: 'aggressive', detect: 170, atk: { dmg: 38, int: 1.5, reach: 7 }, value: 3600, xp: 190, kg: [7000, 10500], col: [0x5a5a4a, 0xc8b890, 0xa0502a], p: { n: 1, hl: 1.5, tl: 1.3, b: 1.05 }, feats: ['sail', 'snout'], pitch: .4 },
     theri:   { name: 'Therizinosaurus', plan: 'theropod', H: 3.0, hp: 1900, spd: [2, 7.5], beh: 'defensive', atk: { dmg: 34, int: 1.4, reach: 5.5 }, value: 2100, xp: 110, kg: [4000, 5600], col: [0x8a8070, 0xe0d8c8, 0x5a5040], p: { n: 1.4, hl: .55, tl: .7, b: 1.25 }, feats: ['claws', 'feathers'], pitch: .7 },
     utah:    { name: 'Utahraptor', plan: 'raptor', H: 1.6, hp: 340, spd: [3.5, 14], beh: 'aggressive', detect: 150, atk: { dmg: 14, int: .8, reach: 3 }, value: 650, xp: 45, kg: [300, 500], col: [0xc8c0b0, 0xf0ece0, 0x4a4a5a], p: { n: .7, hl: .9, tl: 1.2, b: .85 }, feats: ['feathers'], pitch: 1.6 },
-    edmo:    { name: 'Edmontosaurus', plan: 'theropod', H: 2.5, hp: 700, spd: [2.2, 8.5], beh: 'skittish', value: 800, xp: 50, kg: [3500, 5200], col: [0x7a7a6a, 0xd8d0b8, 0x4a4a3a], p: { n: .9, hl: 1.1, tl: 1, b: 1.2 }, feats: ['beak'], pitch: .85 },
+    edmo:    { name: 'Edmontosaurus', plan: 'theropod', H: 2.5, hp: 520, spd: [2.2, 8.5], beh: 'skittish', value: 800, xp: 50, kg: [3500, 5200], col: [0x7a7a6a, 0xd8d0b8, 0x4a4a3a], p: { n: .9, hl: 1.1, tl: 1, b: 1.2 }, feats: ['beak'], pitch: .85 },
     styra:   { name: 'Styracosaurus', plan: 'quad', H: 1.8, hp: 1300, spd: [2, 8.5], beh: 'defensive', atk: { dmg: 28, int: 1.4, reach: 5 }, value: 1500, xp: 85, kg: [2700, 3600], col: [0x7a6a50, 0xd8c8a0, 0x3a5a7a], p: { n: .2, r: 0, hl: 1.1, tl: .8, b: 1.05 }, feats: ['sfrill', 'horn1'], pitch: .6 },
     giga:    { name: 'Giganotosaurus', plan: 'theropod', H: 3.6, hp: 3800, spd: [2.6, 9], beh: 'aggressive', detect: 200, atk: { dmg: 46, int: 1.5, reach: 7.5 }, value: 4200, xp: 220, kg: [7000, 11000], col: [0x8a8a90, 0xe0e0e0, 0x3a3a48], p: { n: .6, hl: 1.4, tl: 1.1, b: 1.15 }, feats: ['brow'], pitch: .32 },
-    argo:    { name: 'Argentinosaurus', plan: 'quad', H: 7, hp: 9000, spd: [1.3, 3], beh: 'passive', value: 6000, xp: 300, kg: [65000, 90000], col: [0x7a6a5a, 0xd0c0a8, 0x4a3a2a], p: { n: 2.4, r: 1.5, hl: .4, tl: 1.5, b: 1, front: 1.05 }, pitch: .18 },
+    argo:    { name: 'Argentinosaurus', plan: 'quad', H: 7, hp: 6500, spd: [1.3, 3], beh: 'passive', value: 6000, xp: 300, kg: [65000, 90000], col: [0x7a6a5a, 0xd0c0a8, 0x4a3a2a], p: { n: 2.4, r: 1.5, hl: .4, tl: 1.5, b: 1, front: 1.05 }, pitch: .18 },
     mega:    { name: 'Megaraptor', plan: 'raptor', H: 2.0, hp: 600, spd: [3.6, 14], beh: 'aggressive', detect: 170, atk: { dmg: 20, int: .9, reach: 3.8 }, value: 1000, xp: 60, kg: [900, 1300], col: [0x3a3a3a, 0xa09080, 0xc0402a], p: { n: .7, hl: 1, tl: 1.2, b: .9 }, feats: ['claws'], pitch: 1.2 }
   };
   // part damage multipliers (species may override)
@@ -35,18 +35,18 @@
   // ---------- WEAPONS ----------
   // cls: sniper | assault | shotgun | bow | heavy ; dmg per pellet ; rate shots/s ; zoom max x ; sway 0..2 ; spr spread rad ; spd projectile m/s (0 = hitscan) ; noise alarm radius m
   const WEAPONS = {
-    ranger:   { name: 'Ranger M7', cls: 'sniper', price: 0, cur: 'cash', lvl: 1, dmg: 62, rate: .9, mag: 5, rel: 2.6, zoom: 4, sway: 1, spr: 0, noise: 150, desc: 'Reliable bolt-action. Your first rifle.' },
+    ranger:   { name: 'Ranger M7', cls: 'sniper', price: 0, cur: 'cash', lvl: 1, dmg: 62, rate: .9, mag: 5, rel: 2.6, zoom: 4, sway: 1, spr: 0, noise: 120, desc: 'Reliable bolt-action. Your first rifle.' },
     longreach:{ name: 'Longreach .50', cls: 'sniper', price: 14000, cur: 'cash', lvl: 4, dmg: 150, rate: .65, mag: 4, rel: 3, zoom: 6, sway: .85, spr: 0, noise: 210, desc: 'Heavy-calibre long-range rifle.' },
-    thunder:  { name: 'Thunderhead AMR', cls: 'sniper', price: 140, cur: 'amber', lvl: 8, dmg: 300, rate: .55, mag: 5, rel: 3.2, zoom: 8, sway: .75, spr: 0, noise: 260, desc: 'Anti-materiel monster. Stops giants.' },
+    thunder:  { name: 'Thunderhead AMR', cls: 'sniper', price: 260, cur: 'amber', lvl: 8, dmg: 300, rate: .55, mag: 5, rel: 3.2, zoom: 8, sway: .75, spr: 0, noise: 260, desc: 'Anti-materiel monster. Stops giants.' },
     carbine:  { name: 'Trail Carbine', cls: 'assault', price: 4500, cur: 'cash', lvl: 2, dmg: 22, rate: 8, mag: 30, rel: 2.2, zoom: 2.5, sway: 1.2, spr: .012, auto: 1, noise: 170, desc: 'Fast-firing carbine for packs.' },
     storm:    { name: 'Stormline AR', cls: 'assault', price: 22000, cur: 'cash', lvl: 6, dmg: 36, rate: 10, mag: 40, rel: 2, zoom: 3, sway: 1.1, spr: .01, auto: 1, noise: 190, desc: 'Battle rifle with a big magazine.' },
     brush:    { name: 'Brushbreaker 12g', cls: 'shotgun', price: 3200, cur: 'cash', lvl: 1, dmg: 17, pel: 9, rate: 1.3, mag: 6, rel: 3, zoom: 1.6, sway: 1, spr: .045, range: 45, noise: 160, desc: 'Close-range stopper. 9 pellets.' },
-    twinfang: { name: 'Twin Fang', cls: 'shotgun', price: 70, cur: 'amber', lvl: 5, dmg: 26, pel: 10, rate: 2.6, mag: 2, rel: 1.8, zoom: 1.8, sway: 1, spr: .04, range: 55, noise: 180, desc: 'Double-barrel. Devastating up close.' },
+    twinfang: { name: 'Twin Fang', cls: 'shotgun', price: 120, cur: 'amber', lvl: 5, dmg: 26, pel: 10, rate: 2.6, mag: 2, rel: 1.8, zoom: 1.8, sway: 1, spr: .04, range: 55, noise: 180, desc: 'Double-barrel. Devastating up close.' },
     recurve:  { name: "Hunter's Recurve", cls: 'bow', price: 2500, cur: 'cash', lvl: 1, dmg: 95, rate: 1, mag: 1, rel: .9, zoom: 2, sway: .9, spr: 0, spd: 75, grav: 9.8, noise: 12, desc: 'Silent. Arrows drop with distance.' },
     compound: { name: 'Silent Compound', cls: 'bow', price: 16000, cur: 'cash', lvl: 5, dmg: 180, rate: 1.1, mag: 1, rel: .8, zoom: 3, sway: .7, spr: 0, spd: 100, grav: 9.8, noise: 10, desc: 'Precision bow. Herds never hear it.' },
-    venom:    { name: 'Venom Crossbow', cls: 'bow', price: 150, cur: 'amber', lvl: 10, dmg: 150, rate: .8, mag: 1, rel: 1.4, zoom: 4, sway: .7, spr: 0, spd: 110, grav: 6, poison: 45, noise: 10, desc: 'Toxin bolts deal damage over 6s.' },
+    venom:    { name: 'Venom Crossbow', cls: 'bow', price: 300, cur: 'amber', lvl: 10, dmg: 150, rate: .8, mag: 1, rel: 1.4, zoom: 4, sway: .7, spr: 0, spd: 110, grav: 6, poison: 45, noise: 10, desc: 'Toxin bolts deal damage over 6s.' },
     rhino:    { name: 'Rhino Launcher', cls: 'heavy', price: 28000, cur: 'cash', lvl: 7, dmg: 340, rate: .4, mag: 1, rel: 3.4, zoom: 2, sway: 1.3, spr: 0, spd: 65, grav: 2, splash: 7, noise: 320, desc: 'Rocket launcher with splash damage.' },
-    grizzly:  { name: 'Grizzly LMG', cls: 'heavy', price: 90, cur: 'amber', lvl: 9, dmg: 44, rate: 12, mag: 100, rel: 4.5, zoom: 2.5, sway: 1.6, spr: .016, auto: 1, noise: 240, desc: 'Belt-fed fury. 100 rounds.' }
+    grizzly:  { name: 'Grizzly LMG', cls: 'heavy', price: 180, cur: 'amber', lvl: 9, dmg: 44, rate: 12, mag: 100, rel: 4.5, zoom: 2.5, sway: 1.6, spr: .016, auto: 1, noise: 240, desc: 'Belt-fed fury. 100 rounds.' }
   };
   const UPGRADES = { dmg: 'Damage', stab: 'Stability', zoom: 'Zoom', rel: 'Reload', cap: 'Capacity' };
   const MAX_UP = 5;
@@ -87,7 +87,7 @@
     H('f4', 'fern', 'Clean Shot', 'trophy', [{ sp: 'galli', n: 2, req: 'weak' }], [['galli', 6]], { brief: 'Trophy hunt: two Gallimimus with head or heart shots.' }),
     H('f5', 'fern', 'Plated Giant', 'trophy', [{ sp: 'stego', n: 1, trophy: 1 }], [['stego', 3], ['para', 2]], { brief: 'A record Stegosaurus roams here. Find the marked giant.' }),
     H('f6', 'fern', 'Dusk Ambush', 'survival', [], [['dilo', 3]], { time: 90, waves: [['dilo', 3], ['dilo', 4], ['dilo', 5]], brief: 'Survive 90 seconds of Dilophosaurus attacks.' }),
-    H('f7', 'fern', 'Against the Clock', 'timed', [{ sp: '*herb', n: 5 }], [['galli', 5], ['para', 4]], { time: 120, brief: 'Take five herbivores before time runs out.' }),
+    H('f7', 'fern', 'Against the Clock', 'timed', [{ sp: '*herb', n: 5 }], [['galli', 7], ['para', 5]], { time: 150, brief: 'Take five herbivores in 150 seconds. Shots spook the herd!' }),
     H('f8', 'fern', 'BOSS: Old Scar', 'boss', [{ sp: 'allo', n: 1, boss: 1 }], [['galli', 3]], { boss: { sp: 'allo', name: 'Old Scar', hp: 3.2, size: 1.4 }, brief: 'A scarred Allosaurus rules Fern Bay. End its reign.' }),
     // Ashen Highlands
     H('a1', 'ash', 'Headbutters', 'kill', [{ sp: 'pachy', n: 3 }], [['pachy', 5]], { brief: 'Pachycephalosaurus charge when hurt. Keep distance.' }),
@@ -95,8 +95,8 @@
     H('a3', 'ash', 'Bull Hunters', 'kill', [{ sp: 'carno', n: 2 }], [['carno', 3]], { brief: 'Carnotaurus are fast and furious.' }),
     H('a4', 'ash', 'Living Tank', 'trophy', [{ sp: 'anky', n: 1, trophy: 1 }], [['anky', 3]], { brief: 'Armor everywhere — find the soft head.' }),
     H('a5', 'ash', 'Heart of Ash', 'trophy', [{ sp: 'trike', n: 2, req: 'weak' }], [['trike', 4]], { brief: 'Two Triceratops, clean kills only.' }),
-    H('a6', 'ash', 'Ember Rush', 'survival', [], [['carno', 1], ['pachy', 2]], { time: 120, waves: [['pachy', 3], ['carno', 2], ['carno', 2], ['carno', 3]], brief: 'Survive two minutes on the ridge.' }),
-    H('a7', 'ash', 'Ridge Sprint', 'timed', [{ sp: '*any', n: 6 }], [['pachy', 4], ['anky', 2], ['trike', 2]], { time: 150, brief: 'Six kills, any species, 150 seconds.' }),
+    H('a6', 'ash', 'Ember Rush', 'survival', [], [['carno', 1], ['pachy', 2]], { time: 120, waves: [['pachy', 3], ['carno', 1], ['pachy', 3], ['carno', 2]], brief: 'Survive two minutes on the ridge.' }),
+    H('a7', 'ash', 'Ridge Sprint', 'timed', [{ sp: '*any', n: 6 }], [['pachy', 6], ['carno', 1], ['trike', 1]], { time: 150, brief: 'Six kills, any species, 150 seconds.' }),
     H('a8', 'ash', 'BOSS: Ashmaw', 'boss', [{ sp: 'rex', n: 1, boss: 1 }], [['pachy', 2]], { boss: { sp: 'rex', name: 'Ashmaw', hp: 2.4, size: 1.25 }, brief: 'The volcano tyrant. Bring heavy firepower.' }),
     // Mangrove Marsh
     H('m1', 'marsh', 'Pack Tactics', 'kill', [{ sp: 'raptor', n: 6 }], [['raptor', 8]], { brief: 'Velociraptors hunt in packs. Don\'t let them flank you.' }),
@@ -122,7 +122,7 @@
     H('t3', 'titan', 'Tyrant Valley', 'kill', [{ sp: 'rex', n: 2 }], [['rex', 2], ['mega', 2]], { brief: 'Two Tyrannosaurus share this valley.' }),
     H('t4', 'titan', 'Last Stand', 'survival', [], [['mega', 3]], { time: 180, waves: [['mega', 4], ['carno', 2], ['mega', 5], ['rex', 1], ['mega', 6]], brief: 'Survive three minutes of the caldera\'s worst.' }),
     H('t5', 'titan', 'Apex Gauntlet', 'timed', [{ sp: '*carn', n: 6 }], [['mega', 4], ['carno', 2], ['spino', 1]], { time: 180, brief: 'Six predators in three minutes.' }),
-    H('t6', 'titan', 'BOSS: Behemoth', 'boss', [{ sp: 'rex', n: 1, boss: 1 }], [['mega', 3]], { boss: { sp: 'rex', name: 'Behemoth', hp: 4.2, size: 1.55, armor: .7 }, brief: 'The alpha of all predators. The final hunt.' })
+    H('t6', 'titan', 'BOSS: Behemoth', 'boss', [{ sp: 'rex', n: 1, boss: 1 }], [['mega', 3]], { boss: { sp: 'rex', name: 'Behemoth', hp: 3.2, size: 1.5, armor: .8 }, brief: 'The alpha of all predators. The final hunt.' })
   ];
   // rewards scale with region index
   HUNTS.forEach(h => { const ri = REGIONS.findIndex(r => r.id === h.region); const k = Math.pow(1.75, ri);

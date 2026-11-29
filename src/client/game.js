@@ -130,6 +130,7 @@
       case 'up': if (e.p === me) { S.down = false; S.hp = e.hp; msg('Back in the fight', 'good'); } break;
       case 'roar': { const w = WR.views.get(e.id); if (w) { const p = w.root.position, dx = p.x - st.x, dz = p.z - st.z; const rel = Math.atan2(dz, dx) - S.yaw; AU.roar(D.SPECIES[w.sp].pitch * (w.flags & 2 ? .8 : 1), Math.hypot(dx, dz) * .6, Math.sin(rel)); } if (e.enrage) msg('The boss is ENRAGED!', 'warn'); break; }
       case 'boss': S.bossId = e.id; msg(`${e.name} has appeared!`, 'warn'); break;
+      case 'stagger': { const w = WR.views.get(e.id); if (w && w.flags & 2) msg('STAGGERED!', 'gold'); break; }
       case 'wave': msg(`Wave ${e.n} / ${e.of}`, 'warn'); break;
       case 'goal': S.goals = e.goals; updObj(); break;
       case 'escape': if (e.trophy) msg(`The trophy ${D.SPECIES[e.sp].name} escaped! Another appears…`, 'warn'); else feed(`A ${D.SPECIES[e.sp].name} fled the area`); break;

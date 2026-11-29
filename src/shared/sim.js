@@ -144,7 +144,7 @@
     removePlayer(id) { delete this.players[id]; }
     alivePlayers() { return Object.values(this.players).filter(p => !p.down); }
     emit(e) { this.events.push(e); }
-    makeTrophy(dn) { dn.trophy = 1; dn.size = 1.28; dn.kg = Math.round(SPECIES[dn.sp].kg[1] * (1.12 + this.rng() * .15)); dn.maxhp = dn.hp = SPECIES[dn.sp].hp * 1.6 * (this.hpScale || 1); }
+    makeTrophy(dn) { dn.trophy = 1; dn.size = 1.28; dn.kg = Math.round(SPECIES[dn.sp].kg[1] * (1.12 + this.rng() * .15)); dn.maxhp = dn.hp = SPECIES[dn.sp].hp * 1.35 * (this.hpScale || 1); }
     landPoint(minR, maxR) { for (let k = 0; k < 60; k++) { const a = this.rng() * Math.PI * 2, r = minR + this.rng() * (maxR - minR), x = Math.cos(a) * r, z = Math.sin(a) * r; if (this.T.h(x, z) > WATER + .8) return [x, z]; } return [minR, 0]; }
     spawn(sp, o) {
       const S = SPECIES[sp], [x, z] = o.at || this.landPoint(o.minR || 95, o.maxR || 230), size = o.size || (.88 + this.rng() * .24);
@@ -190,6 +190,7 @@
       if (W && W.poison) dn.poison.push({ dps: W.poison * (W.dmg / D.WEAPONS[W.id].dmg) / 6 * 6 / 6, t: 6, by: pid });
       this.emit({ k: 'hit', id: dn.id, p: pid, part, dmg, pt });
       this.alarm(dn.x, dn.z, 45, pid);
+      if (dn.boss && (part === 'head' || part === 'heart') && dmg >= dn.maxhp * .06) { dn.stagger = 1.3; this.emit({ k: 'stagger', id: dn.id }); }
       if (dn.boss && !dn.enraged && dn.hp < dn.maxhp * .5) { dn.enraged = 1; this.emit({ k: 'roar', id: dn.id, enrage: 1 }); }
       if (dn.hp <= 0) this.kill(dn, part, pid);
     }
@@ -204,7 +205,7 @@
       this.emit({ k: 'kill', id: dn.id, p: pid, part, pts, cash, weak, sp: dn.sp, kg: dn.kg, trophy: dn.trophy, boss: dn.boss });
       if (this.mode !== 'versus') for (const g of this.goals) { if (g.have >= g.n) continue; if (!D.goalMatch(g.sp, dn.sp)) continue; if (g.trophy && !dn.trophy) continue; if (g.boss && !dn.boss) continue;
         if (g.req === 'weak' && !weak) continue; if (g.req === 'head' && part !== 'head') continue; g.have++; this.emit({ k: 'goal', goals: this.goals.map(g => g.have) }); break; }
-      if (!dn.boss && this.hunt.t !== 'survival') this.respawnQ.push({ sp: dn.sp, at: this.t + 6 + this.rng() * 8, trophy: dn.trophy && !this.goalsDone() });
+      if (!dn.boss && this.hunt.t !== 'survival') { const isGoal = this.mode === 'versus' || this.goals.some(g => D.goalMatch(g.sp, dn.sp)); this.respawnQ.push({ sp: dn.sp, at: this.t + (isGoal ? 6 + this.rng() * 8 : 25 + this.rng() * 15), trophy: dn.trophy && !this.goalsDone() }); }
       this.checkEnd();
     }
     goalsDone() { return this.goals.length > 0 && this.goals.every(g => g.have >= g.n); }
@@ -225,14 +226,14 @@
       // players
       for (const p of Object.values(this.players)) { if (p.adren > 0) p.adren -= dt; if (p.down && p.down < 900) { p.down -= dt; if (p.down <= 0) { p.down = 0; p.hp = this.mode === 'versus' ? 100 : 50; this.emit({ k: 'up', p: p.id, hp: p.hp }); } } }
       // boss arrival
-      if (this.bossT != null && this.bossT > 0) { this.bossT -= dt; if (this.bossT <= 0) { const bd = this.spawn(this.hunt.boss.sp, { boss: this.hunt.boss, minR: 190, maxR: 230 }); this.emit({ k: 'boss', id: bd.id, name: bd.bossName }); this.emit({ k: 'roar', id: bd.id }); } }
+      if (this.bossT != null && this.bossT > 0) { this.bossT -= dt; if (this.bossT <= 0) { const bd = this.spawn(this.hunt.boss.sp, { boss: this.hunt.boss, minR: 205, maxR: 240 }); this.emit({ k: 'boss', id: bd.id, name: bd.bossName }); this.emit({ k: 'roar', id: bd.id }); } }
       // survival waves
       if (this.hunt.t === 'survival' && this.hunt.waves && this.mode !== 'versus') { const per = this.timeLimit / (this.hunt.waves.length + 1);
         while (this.waveIdx < this.hunt.waves.length && this.t >= per * (this.waveIdx + 1) - per * .7) { const [sp, n] = this.hunt.waves[this.waveIdx]; const cnt = Math.round(n * (this.hpScale > 1 ? 1.3 : 1));
           for (let i = 0; i < cnt; i++) this.spawn(sp, { aggro: true, minR: 120, maxR: 200 }); this.waveIdx++; this.emit({ k: 'wave', n: this.waveIdx, of: this.hunt.waves.length }); } }
       else if (this.hunt.t === 'survival' && this.mode === 'versus') { /* versus on survival map: keep pressure */ if (this.dinos.filter(d => d.st !== 'dead').length < 4) this.spawn(this.hunt.spawn[0][0], { aggro: true }); }
       // respawns
-      for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.t >= r.at) { this.respawnQ.splice(i, 1); this.spawn(r.sp, { trophy: r.trophy }); } }
+      for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.t >= r.at) { this.respawnQ.splice(i, 1); this.spawn(r.sp, { trophy: r.trophy, minR: 150, maxR: 235 }); } }
       // projectiles
       for (let i = this.proj.length - 1; i >= 0; i--) { const q = this.proj[i]; q.life -= dt; q.vy -= (q.W.grav || 0) * dt;
         const sp = Math.hypot(q.vx, q.vy, q.vz), seg = sp * dt, d = [q.vx / sp, q.vy / sp, q.vz / sp], o = [q.x, q.y, q.z]; const r = this.trace(o, d, seg);
@@ -265,6 +266,7 @@
     think(dn, dt) {
       const S = SPECIES[dn.sp], T = this.T, b = body(dn.sp, dn.size); let beh = S.beh; if (dn.aggro && beh !== 'flyer') beh = 'aggressive';
       if (dn.alarm > 0) dn.alarm -= dt; dn.timer -= dt; if (dn.atkT > 0) dn.atkT -= dt;
+      if (dn.stagger > 0) { dn.stagger -= dt; dn.v = 0; dn.st = 'graze'; return; }
       const [np, nd] = this.nearestPlayer(dn.x, dn.z); let tp = dn.target != null ? this.players[dn.target] : null; if (tp && tp.down) { tp = null; dn.target = null; }
       const runV = S.spd[1] * (dn.enraged ? 1.3 : 1) * (dn.boss ? 1.05 : 1), walkV = S.spd[0];
       let want = dn.h, v = 0;
@@ -278,10 +280,11 @@
         this.turnMove(dn, want, v, dt, 2.2, true); return; }
       const hostile = beh === 'aggressive' ? (tp || (nd < (S.detect || 120) || dn.alarm > 0 ? np : null)) : (beh === 'defensive' && dn.alarm > 0 ? (tp || (dn.hurt ? np : null)) : null);
       if (hostile) { const dx = hostile.x - dn.x, dz = hostile.z - dn.z, dist = Math.hypot(dx, dz); dn.target = hostile.id; want = Math.atan2(dz, dx);
-        const reach = S.atk.reach * dn.size + 2.4; if (dist > reach) { dn.st = 'charge'; v = runV; } else { dn.st = 'attack'; v = 0; if (dn.atkT <= 0) { dn.atkT = S.atk.int; this.hurtPlayer(hostile, Math.round(S.atk.dmg * (dn.boss ? 1.4 : 1) * (dn.enraged ? 1.2 : 1)), dn); } }
+        const reach = S.atk.reach * dn.size + 2.4; if (dist > reach) { dn.st = 'charge'; v = runV; } else { dn.st = 'attack'; v = 0; if (dn.atkT <= 0) { dn.atkT = S.atk.int; this.hurtPlayer(hostile, Math.round(S.atk.dmg * (dn.boss ? .8 : .85) * (dn.enraged ? 1.25 : 1)), dn); } }
         if (dn.boss && !dn.roared && dist < 170) { dn.roared = 1; this.emit({ k: 'roar', id: dn.id }); }
       } else if ((beh === 'skittish' || beh === 'passive' || beh === 'defensive') && dn.alarm > 0 && np) {
         const away = Math.atan2(dn.z - np.z, dn.x - np.x); if (dn.fleeA == null || dn.timer <= 0) { dn.fleeA = away + (this.rng() - .5) * 1.2; dn.timer = 2 + this.rng() * 2; } want = dn.fleeA;
+        if (beh !== 'skittish' && Math.hypot(dn.x, dn.z) > 235) want = Math.atan2(dn.z, dn.x) + Math.PI / 2; // big animals circle the valley instead of leaving
         dn.st = beh === 'passive' ? 'walk' : 'flee'; v = beh === 'passive' ? walkV * 1.6 : runV;
         if (Math.hypot(dn.x, dn.z) > 290 && beh === 'skittish') { dn.st = 'gone'; return; }
       } else { dn.fleeA = null; if (!dn.alarm || dn.alarm <= 0) dn.hurt = 0;
@@ -292,7 +295,7 @@
     turnMove(dn, want, v, dt, rate, fly) {
       let da = ((want - dn.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; dn.h += Math.max(-rate * dt, Math.min(rate * dt, da)); dn.v = v;
       if (!v) return; let nx = dn.x + Math.cos(dn.h) * v * dt, nz = dn.z + Math.sin(dn.h) * v * dt;
-      if (!fly) { const ah = this.T.h(dn.x + Math.cos(dn.h) * 8, dn.z + Math.sin(dn.h) * 8); if (ah < WATER + .4 && dn.st !== 'flee') { dn.h += rate * dt * 2; dn.wander = Math.atan2(-dn.z, -dn.x); } if (this.T.h(nx, nz) < WATER - .6 && dn.st !== 'flee') return; }
+      if (!fly) { const ah = this.T.h(dn.x + Math.cos(dn.h) * 8, dn.z + Math.sin(dn.h) * 8); if (ah < WATER + .4 && dn.st !== 'flee') { dn.h += rate * dt * 2; dn.wander = Math.atan2(-dn.z, -dn.x); } if (this.T.h(nx, nz) < WATER - .6 && dn.st !== 'flee') { dn.blocked = (dn.blocked || 0) + dt; if (dn.blocked > .8) { dn.blocked = 0; dn.wander = this.rng() * 6.283; dn.fleeA = dn.wander; dn.h += 1.2; } return; } dn.blocked = 0; }
       // don't walk into the stands
       for (const st of this.T.stands) { const d = Math.hypot(nx - st.x, nz - st.z); if (d < 3.5 + body(dn.sp, dn.size).H * .4 && !fly) return; }
       const r = Math.hypot(nx, nz); if (r > 312) { if (dn.st === 'flee') { dn.st = 'gone'; return; } return; }
