@@ -1845,7 +1845,7 @@ input[type=range]{accent-color:#e8b04a}
     const left = Math.max(0, tl - tnow); S.timeLeft = left; const tEl = $('#hTimer'); tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', left < 20);
     $('#hpFill').style.width = Math.max(0, S.hp) + '%'; $('#hpTxt').textContent = Math.max(0, Math.round(S.hp)); $('#hpFill').className = S.hp < 30 ? 'low' : '';
     $('#staFill').style.width = lp.sta + '%'; $('#bSprint').classList.toggle('on', !!S.sprint); $('#bCrouch').classList.toggle('on', !!S.crouch);
-    if ((S.frameN || 0) % 6 === 0) { const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', !inSt && ns < 0); cb.textContent = inSt ? 'Climb down' : 'Climb stand';
+    S.cbT = (S.cbT || 0) - raw; if (S.cbT <= 0) { S.cbT = .25; const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', !inSt && ns < 0); cb.textContent = inSt ? 'Climb down' : 'Climb stand';
       $('#hStance').textContent = inSt ? 'IN STAND' : (lp.hide ? 'IN HIDE · concealed' : (S.crouch ? 'CROUCHED · quiet' : (lp.sprint ? 'SPRINTING · loud' : ''))); }
     if (S.hp > 0 && S.hp < 30) { S.beatT -= rdt; if (S.beatT <= 0) { S.beatT = 1; AU.heartbeat(); } }
     const rb = $('#reloadBar'); if (w.reloadT > 0) { rb.classList.remove('hidden'); rb.firstChild.style.width = (100 * (1 - w.reloadT / w.relTot)) + '%'; } else rb.classList.add('hidden');
