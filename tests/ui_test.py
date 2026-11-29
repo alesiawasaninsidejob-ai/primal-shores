@@ -74,7 +74,10 @@ with sync_playwright() as p:
         pg.locator('[data-act=crouch]').tap(); time.sleep(.3); check(pg.evaluate('__ps.G.S.crouch') == True, f'{name}: crouch button'); pg.locator('[data-act=crouch]').tap(); time.sleep(.2)
         pg.locator('[data-act=sprint]').tap(); time.sleep(.2); check(pg.evaluate('__ps.G.S.sprint') == True, f'{name}: sprint button'); pg.locator('[data-act=sprint]').tap(); time.sleep(.2)
         # stands: walk up to the camp stand (place the hunter next to it) -> climb button appears and works
-        pg.evaluate("(() => { const S = __ps.G.S, st = S.T.stands[0]; S.lp.x = st.x + 3; S.lp.z = st.z; S.match.placeEye(S.lp); })()"); time.sleep(1)
+        for k in range(4):
+            pg.evaluate("(() => { const S = __ps.G.S, st = S.T.stands[0]; S.lp.x = st.x + 2.6; S.lp.z = st.z + .4; S.match.placeEye(S.lp); })()"); time.sleep(1)
+            if pg.is_visible('[data-act=climb]'): break
+        if not pg.is_visible('[data-act=climb]'): print('  climb debug', pg.evaluate("(() => { const S = __ps.G.S, st = S.T.stands[0]; return { d: Math.hypot(S.lp.x - st.x, S.lp.z - st.z), near: S.match.nearStand(S.me), hp: S.hp, down: S.down, cls: document.querySelector('#bClimb').className }; })()"))
         check(pg.is_visible('[data-act=climb]'), f'{name}: climb button near a stand')
         if pg.is_visible('[data-act=climb]'): pg.locator('[data-act=climb]').tap(); time.sleep(1); check(pg.evaluate('__ps.G.S.lp.stand') == 0, f'{name}: climbed the stand'); shot('18c_up_the_stand'); pg.locator('[data-act=climb]').tap(); time.sleep(.6); check(pg.evaluate('__ps.G.S.lp.stand') == -1, f'{name}: climbed down')
         # rotate the phone mid-hunt: flip to the other orientation, everything must re-layout

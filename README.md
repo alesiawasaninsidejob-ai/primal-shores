@@ -6,14 +6,24 @@ The dinosaurs, terrain, models and weapon models are built in code with Three.js
 
 ## Play
 
-- **Offline single-player:** open `release/primal-shores.html`. It's one self-contained file with Three.js inlined, so it runs from the file system, or from any static host.
-- **Multiplayer:** run the server (below) and open `http://<server>/` on each phone. You can also open the offline file and type the server address under *Multiplayer → Server*.
+- **Online:** https://primal-shores.onrender.com/ (single-player and multiplayer rooms).
+- **Android:** install `release/primal-shores-debug.apk` (debug-signed). Single-player runs fully offline; multiplayer connects to the Render server. Rotates freely between portrait and landscape.
+- **Offline single-player:** open `release/primal-shores.html`. It's one self-contained file with Three.js inlined, so it runs from the file system, or from any static host. Opened from a file, multiplayer defaults to `https://primal-shores.onrender.com` (change it under *Multiplayer → Server*).
 
 ## Features
 
-- **Hunting:** first-person from elevated hunting stands, with three stands per map you can switch between.
-  - Drag to aim, with scope zoom and a fire button you can also drag to aim while firing.
-  - Weapon sway, recoil and reload.
+- **Free-roam hunting** on 1 km islands with hills, cliffs and mesas, lakes, a river, forests and landmarks (bone fields, rock arches, ruins, monoliths, nests). You collide with terrain, rocks and trees and stay inside the island.
+  - Touch: virtual joystick on the left, drag on the right to look, crouch (quiet, harder to spot) and sprint (loud, uses stamina) buttons, FIRE (drag on it to aim) and scope with zoom slider.
+  - Keyboard/mouse: WASD, drag to look, Shift sprint, C crouch, E climb, Space fire, Z / right-click scope, R reload, Q switch, 1–3 items.
+  - Dinosaurs notice you by sight (view cone, line of sight, stance) and sound (sprinting, walking, gunshots). Predators stalk and charge, herds flee and warn each other, and they attack up close. If you're killed, the hunt fails.
+  - Hunting stands and hides are optional spots to climb into for safety and a better view.
+  - Weapon sway, recoil, reload, muzzle flash.
+- **Graphics:** PBR materials, real-time soft shadows, ACES tone mapping, a sky with sun, clouds and atmosphere for image-based lighting, distance fog, and on High, bloom and colour grading.
+  - Procedural canvas textures with normal maps for terrain (grass/dirt/rock/sand blend), bark, leaves, rock and dinosaur skin.
+  - Instanced trees, rocks, bushes and grass with LOD, culling and wind. Water has reflections, shine, depth tint and shore foam.
+  - Skinned dinosaurs with per-species skin patterns and walk, run, attack and death animations. Blood, dust and impact particles.
+  - Graphics setting: Auto (detects the device and steps down if the frame rate is low), Low, Medium, High.
+- **Rotation:** portrait and landscape, re-laid out live on rotation, with safe-area insets. On the web there's an optional *Fullscreen landscape* button (Fullscreen API plus orientation lock where supported).
 - **Islands and hunts:** 5 islands with 38 hunts:
   - **Kill hunts:** take a set number of a given species.
   - **Trophy hunts:** take a marked record-size specimen, or score head/heart kills.
@@ -29,9 +39,9 @@ The dinosaurs, terrain, models and weapon models are built in code with Three.js
 - **Currency:** cash and premium **Amber**, earned only by playing: first clears, 3-star clears, level-ups and a daily supply drop.
 - **Progression:** XP levels, 3-star ratings, a **Trophy Lodge** with a rotating 3D viewer and career stats, and an Outfitter store. Progress saves in `localStorage`.
 - **Multiplayer:** rooms with 5-character join codes.
-  - **Co-op** for 2–4 hunters: shared objectives, dinos scaled to the group, and you see each other's stands, shots and kills.
+  - **Co-op** for 2–4 hunters: shared objectives, dinos scaled to the group, and you see each other move, shoot and climb.
   - **Versus:** a 3-minute score race on the same island, with a per-room leaderboard that carries over across rounds.
-  - The server owns all dinosaur AI and damage, with lag compensation so you hit what you saw.
+  - The server owns all dinosaur AI and damage, with lag compensation so you hit what you saw. Player movement is client-predicted, sent about 15 times a second, validated on the server (speed limit, collision, map bounds, with corrections sent back) and interpolated on the other phones.
 
 ## Layout
 
@@ -42,6 +52,7 @@ The dinosaurs, terrain, models and weapon models are built in code with Three.js
 | `src/client/*` | renderer and world, procedural models, audio, HUD and input, menus, net client |
 | `tools/build.js` | builds `release/primal-shores.html` and `server/public/index.html`, and copies `shared/` into `server/` |
 | `server/` | Node server: static client, `/health` endpoint, WebSocket rooms |
+| `android/` | WebView wrapper (manifest with `fullSensor` orientation, `MainActivity.java`, icon) and `build_apk.sh` |
 | `render.yaml` | Render blueprint (`rootDir: server`) |
 | `tests/` | sim, balance, browser UI, browser hunt, and multiplayer tests |
 
@@ -50,11 +61,13 @@ The dinosaurs, terrain, models and weapon models are built in code with Three.js
 ```
 npm install                # three, ws, playwright (dev)
 node tools/build.js
-node tests/sim_test.js     # bot clears all 38 hunts plus co-op/versus rules
+node tests/sim_test.js     # roaming bot plays all 38 hunts plus co-op/versus rules
 node tests/balance.js      # career playtest with a human-like bot (SKILL=1.6 for a weaker player)
 python3 tests/ui_test.py   # Playwright at 390x844 and 844x390, screenshots in screenshots/
-python3 tests/hunt_test.py f1,f5,f6,f8   # real client hunts to completion
-node tests/mp_test.js      # server + 3 co-op clients + 2 versus clients
+python3 tests/hunt_test.py f1,f8   # real client hunts to completion with a roaming bot
+python3 tests/perf.py      # frame time, draw calls and triangles per quality level
+python3 tests/gallery.py   # every species up close
+node tests/mp_test.js      # server + 3 roaming co-op clients + 2 versus clients, movement sync, speed-hack and collision rejection
 python3 tests/mp_ui_test.py  # two phone browsers in a room: co-op then versus
 ```
 
@@ -65,11 +78,17 @@ cd server && npm install && PORT=8080 node server.js
 # open http://localhost:8080/ (phones on the same Wi-Fi: http://<computer-ip>:8080/)
 ```
 
-## Deploy to Render (only with the owner's approval)
+## Android APK
 
-1. Push this repo to GitHub.
-2. In Render, choose **New → Blueprint** and pick the repo. `render.yaml` creates the web service `primal-shores` with `rootDir: server`, `npm install`, `node server.js` and a `/health` check.
-3. Open `https://primal-shores.onrender.com/`. Players share room codes from there.
+Needs a JDK (17+) and the Android SDK command-line tools with `platforms;android-34` and `build-tools;34.0.0` (`ANDROID_HOME`, default `/workspace/android-tools/sdk`).
+
+```
+node tools/build.js && android/build_apk.sh   # -> release/primal-shores-debug.apk (debug-signed)
+```
+
+## Deploy (Render)
+
+Render auto-deploys branch `main` of https://github.com/alesiawasaninsidejob-ai/primal-shores to https://primal-shores.onrender.com (build `cd server && npm install`, start `cd server && node server.js`, `/health` check). Push with `git push origin master:main`.
 
 Notes:
 - On the free plan the service sleeps after about 15 minutes idle, so the first visit takes about 30–60 seconds to wake it.

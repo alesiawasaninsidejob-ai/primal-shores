@@ -1809,6 +1809,9 @@ input[type=range]{accent-color:#e8b04a}
   function frame(now) { raf = requestAnimationFrame(frame); const raw = Math.max(0, (now - last) / 1000), rdt = Math.min(.05, raw); last = now;
     if (G.menuFrame && !S) { G.menuFrame(rdt); return; } if (!S) return; if (S.paused) { WR.render(); return; }
     const pf = S.perf; pf.wall = (pf.wall || 0) + raw; if (pf.wall > 1.5) { pf.n++; pf.sum += raw; }
+    // Auto graphics: if the device can't hold ~24 fps, step the quality down (high -> med -> low) and keep measuring
+    if (S.save.settings.quality === 'auto' && pf.wall > 1.5) { pf.an = (pf.an || 0) + 1; pf.as = (pf.as || 0) + raw; if (pf.an >= 120) { const avg = pf.as / pf.an; pf.an = 0; pf.as = 0; const q = WR.quality(), nq = q === 'high' ? 'med' : (q === 'med' ? 'low' : null);
+        if (avg > .042 && nq) { WR.setQuality(nq); WR.detected = nq; { const d = document.createElement('div'); d.className = 'toast'; d.textContent = 'Graphics lowered to ' + (nq === 'med' ? 'Medium' : 'Low') + ' for a smoother frame rate'; const tc = document.querySelector('#toasts'); if (tc) { tc.appendChild(d); setTimeout(() => d.remove(), 2600); } } } } }
     const ts = S.adrenT > 0 && !S.net ? .45 : 1, dt = rdt * ts; S.t += rdt;
     if (S.adrenT > 0) { S.adrenT -= rdt; if (S.adrenT <= 0) document.body.classList.remove('adren'); }
     if (S.xrayT > 0) { S.xrayT -= rdt; if (S.xrayT <= 0) { WR.setXray(false); document.body.classList.remove('xray'); } }

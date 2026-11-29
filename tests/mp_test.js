@@ -67,7 +67,7 @@ async function roam(list, ms, until) { const t0 = Date.now(); while (Date.now() 
   await roam([[a, {}], [b, {}], [c, {}]], 240000, () => !!a.end);
   assert(a.end && b.end && c.end, 'all got end'); const res = a.end.result; assert(res.win && res.mode === 'coop', 'co-op hunt won: ' + res.reason);
   const kills = Object.values(res.players).map(p => p.kills.length), total = kills.reduce((x, y) => x + y, 0); console.log('co-op result', res.reason, 't=' + res.time, 'kills', kills);
-  const shotsSeen = (x, who) => x.events.filter(e => e.k === 'shot' && e.p === who).length; assert(shotsSeen(c, a.id) > 0 && shotsSeen(a, c.id) > 0, 'everyone sees each other\'s shots');
+  const shotsSeen = (x, who) => x.events.filter(e => e.k === 'shot' && e.p === who).length; const shooters = [a, b, c].filter(x => shotsSeen(x, x.id) > 0); assert(shooters.length >= 2, 'at least two hunters fired'); for (const x of [a, b, c]) assert(shotsSeen(a, x.id) === shotsSeen(b, x.id) && shotsSeen(b, x.id) === shotsSeen(c, x.id), 'everyone sees ' + x.name + '\'s shots');
   const killEvA = a.events.filter(e => e.k === 'kill').length, killEvB = b.events.filter(e => e.k === 'kill').length; assert(killEvA === killEvB && killEvA === total, 'kill events identical on clients');
   const goalEv = c.events.filter(e => e.k === 'goal').pop(); assert(goalEv && goalEv.goals[0] >= 4, 'shared goal progress reached 4/4');
   assert.strictEqual(a.end.board.Alice.games, 1); assert.strictEqual(a.end.board.Bob.wins, 1, 'co-op win credited to all');
