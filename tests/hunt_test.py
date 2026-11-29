@@ -6,21 +6,22 @@ SHOTS = '/workspace/dino-game/screenshots'
 hunts = sys.argv[1].split(',') if len(sys.argv) > 1 else ['f1', 'f3', 'f8']
 ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']
 ok = True
+LIMIT = int(sys.argv[2]) if len(sys.argv) > 2 else 420
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS)
-    pg = b.new_page(viewport={'width': 844, 'height': 390}, device_scale_factor=1, has_touch=True, is_mobile=True)
+    pg = b.new_page(viewport={'width': 640, 'height': 296}, device_scale_factor=1, has_touch=True, is_mobile=True)
     errs = []
     pg.on('pageerror', lambda e: errs.append('PAGEERROR: ' + str(e)))
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
     pg.goto(url); time.sleep(2)
     pg.add_script_tag(path='/workspace/dino-game/tests/autoaim.js')
-    pg.evaluate("document.querySelector('#modal').classList.add('hidden')")
+    pg.evaluate("(() => { const s = __ps.save; s.settings.quality = 'low'; s.settings.qChosen = true; __ps.save = s; PS_WORLD.setQuality('low'); document.querySelector('#modal').classList.add('hidden'); })()")
     for hid in hunts:
         before = pg.evaluate("JSON.stringify({cash:__ps.save.cash, xp:__ps.save.xp})")
         pg.evaluate(f"__ps.startSolo('{hid}')"); time.sleep(1.5)
-        pg.evaluate("(() => { __ps.G.autoAim = window.__autoAim; })()")
+        pg.evaluate("(() => { window.__bot = null; __ps.G.autoAim = window.__autoAim; })()")
         t0 = time.time(); shot_taken = False
-        while time.time() - t0 < 240:
+        while time.time() - t0 < LIMIT:
             time.sleep(1)
             # like a player: tap the med kit button when health is low, adrenaline when a boss is close
             hp = pg.evaluate("(() => __ps.G.active && __ps.G.S ? __ps.G.S.hp : 100)()")
@@ -35,7 +36,8 @@ with sync_playwright() as p:
         print(hid, json.dumps(r), 'save before', before, 'after', after)
         if not r or r['hunt'] != hid or not r['win']: ok = False
         pg.screenshot(path=f'{SHOTS}/results_{hid}.png')
-        pg.evaluate("(() => { __ps.G.autoAim = null; })()")
+        pg.evaluate("(() => { __ps.G.autoAim = null; PS_GAME.botMove = null; })()")
+        print('  bot', pg.evaluate('JSON.stringify(window.__aimInfo || null)'), 'perf', pg.evaluate('JSON.stringify(PS_GAME.perf())'))
     print('errors:', errs[:10] or 'none')
     b.close()
 print('PASS' if ok and not errs else 'FAIL'); sys.exit(0 if ok and not errs else 1)

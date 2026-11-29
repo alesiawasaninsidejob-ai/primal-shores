@@ -240,7 +240,7 @@
     const sn = b.m.snapshot(); WR.syncDinos(sn.d.filter(r => r[6] !== 3 && r[6] !== 4), dt, b.t); const a = b.t * .04 + 1, cx = Math.cos(a) * 30, cz = Math.sin(a) * 30; WR.setView({ x: cx, y: Math.max(b.m.T.h(cx, cz), SIM.WATER) + 9, z: cz }, a + Math.PI * .75, -.1, WR.baseFov() + 5); WR.updateViewModel(dt, b.t, false, 0); WR.setViewModel(null); WR.updateFx(dt); WR.render(); }
   // ---------- boot ----------
   // fullscreen + landscape lock (web); the Android app rotates freely with the sensor
-  G.fullscreenOk = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !window.Capacitor;
+  G.fullscreenOk = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !window.Capacitor && !/PrimalShoresApp/.test(navigator.userAgent);
   G.toggleFullscreen = async () => { const d = document, el = d.documentElement; try { if (!(d.fullscreenElement || d.webkitFullscreenElement)) { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen());
         try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { toast('Rotate your phone to landscape'); } }
       else { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) {} await (d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen()); } } catch (e) { toast('Fullscreen is not available here', 'warn'); } setTimeout(() => WR.resize(), 200); };

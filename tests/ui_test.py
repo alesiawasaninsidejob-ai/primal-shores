@@ -15,11 +15,11 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=2, has_touch=True, is_mobile=True)
         errs = []
         pg.on('pageerror', lambda e: errs.append('PAGEERROR: ' + str(e)))
-        pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+        pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'WebSocket connection to' not in m.text else None)
         pg.goto(url); time.sleep(2.5)
         shot = lambda n: pg.screenshot(path=f'{d}/{n}.png')
         shot('01_title_daily'); check(pg.is_visible('#modal'), f'{name}: daily reward modal')
-        pg.tap('#modal .btn'); time.sleep(.5); shot('02_title')
+        pg.tap('#modal .btn'); time.sleep(.5); shot('02_title'); check(pg.locator('#tFs').count() == 1, f'{name}: fullscreen button on title')
         # no element overflows horizontally on title
         ov = pg.evaluate("Array.from(document.querySelectorAll('#s-title .btn')).some(b => b.getBoundingClientRect().right > innerWidth + 1)"); check(not ov, f'{name}: title buttons fit')
         pg.tap('[data-go=map]'); time.sleep(1); shot('03_map'); check(pg.locator('.hunt').count() == 8, f'{name}: 8 hunts listed')
@@ -44,30 +44,53 @@ with sync_playwright() as p:
         pg.locator('.trophy[data-sp=trike]').tap(); time.sleep(2); shot('12_lodge_viewer_trike'); pg.tap('#lvClose'); time.sleep(.3)
         pg.locator('.trophy[data-sp=stego]').tap(); time.sleep(2); shot('13_lodge_viewer_stego'); pg.tap('#lvClose'); time.sleep(.3)
         pg.tap('#s-lodge .back'); time.sleep(.3)
-        pg.tap('#s-title [data-go=settings]'); time.sleep(.4); shot('14_settings'); pg.tap('#s-settings .back'); time.sleep(.3)
+        pg.tap('#s-title [data-go=settings]'); time.sleep(.4); shot('14_settings'); check(pg.locator('#stQ option[value=auto]').count() == 1, f'{name}: auto graphics option'); pg.tap('#s-settings .back'); time.sleep(.3)
         pg.tap('#s-title [data-go=mp]'); time.sleep(.4); shot('15_multiplayer'); pg.tap('#s-mp .seg button[data-m=versus]'); time.sleep(.2); shot('16_multiplayer_versus')
-        pg.tap('#mpCreate'); time.sleep(.8); shot('17_mp_no_server')  # file:// with no server -> friendly message
+        pg.fill('#mpServer', 'ws://127.0.0.1:9'); pg.dispatch_event('#mpServer', 'change'); pg.tap('#mpCreate'); time.sleep(1.5); shot('17_mp_no_server'); check(pg.is_visible('#s-mp'), f'{name}: unreachable server keeps the mp screen'); pg.fill('#mpServer', ''); pg.dispatch_event('#mpServer', 'change')  # file:// with no server -> friendly message
         pg.tap('#s-mp .back'); time.sleep(.3)
         # hunt HUD via real UI
         pg.tap('[data-go=map]'); time.sleep(.5); pg.locator('.tab').nth(0).tap(); time.sleep(.5); pg.locator('.hunt').nth(2).tap(); time.sleep(.4); pg.tap('#goHunt'); time.sleep(3); shot('18_hunt_hud')
-        check(pg.is_visible('#fireBtn') and pg.is_visible('#radar'), f'{name}: HUD visible')
-        # HUD buttons inside viewport and not overlapping each other
-        rects = pg.evaluate("Array.from(document.querySelectorAll('#hud button')).filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return [b.dataset.act, r.left, r.top, r.right, r.bottom]; })")
-        for a in rects: check(a[1] >= -1 and a[2] >= -1 and a[3] <= w + 1 and a[4] <= h + 1, f'{name}: {a[0]} in viewport')
-        for i in range(len(rects)):
-            for j in range(i + 1, len(rects)):
-                A, B = rects[i], rects[j]
-                if A[1] < B[3] - 2 and B[1] < A[3] - 2 and A[2] < B[4] - 2 and B[2] < A[4] - 2: check(False, f'{name}: overlap {A[0]} / {B[0]}')
+        check(pg.is_visible('#fireBtn') and pg.is_visible('#radar') and pg.is_visible('[data-act=crouch]') and pg.is_visible('[data-act=sprint]'), f'{name}: HUD visible (fire, radar, crouch, sprint)')
+        def hud_check(tag, W, H):
+            # HUD buttons + panels inside the viewport and buttons not overlapping each other
+            rects = pg.evaluate("Array.from(document.querySelectorAll('#hud button, #hud .panel, #radar, .objective')).filter(b => b.offsetParent && b.getBoundingClientRect().width > 0).map(b => { const r = b.getBoundingClientRect(); return [b.dataset.act || b.id || b.className, r.left, r.top, r.right, r.bottom, b.tagName]; })")
+            for a in rects: check(a[1] >= -1 and a[2] >= -1 and a[3] <= W + 1 and a[4] <= H + 1, f'{tag}: {a[0]} in viewport {a[1:5]}')
+            bt = [r for r in rects if r[5] == 'BUTTON']
+            for i in range(len(bt)):
+                for j in range(i + 1, len(bt)):
+                    A, B = bt[i], bt[j]
+                    if A[1] < B[3] - 2 and B[1] < A[3] - 2 and A[2] < B[4] - 2 and B[2] < A[4] - 2: check(False, f'{tag}: overlap {A[0]} / {B[0]}')
+            cv = pg.evaluate("(() => { const c = document.querySelector('#gl'), r = c.getBoundingClientRect(); return [r.width, r.height, PS_WORLD.camera ? PS_WORLD.camera.aspect : 0]; })()")
+            check(abs(cv[0] - W) < 2 and abs(cv[1] - H) < 2, f'{tag}: canvas fills viewport {cv}')
+            if cv[2]: check(abs(cv[2] - W / H) < .02, f'{tag}: camera aspect {cv[2]:.3f} = {W / H:.3f}')
+        hud_check(name, w, h)
+        # free roam: virtual joystick on the left part of the screen walks the hunter forward
+        x0, z0 = pg.evaluate('[__ps.G.S.lp.x, __ps.G.S.lp.z]')
+        pg.evaluate("""(() => { const pad = document.querySelector('#aimpad'); const X = innerWidth * .18, Y = innerHeight * .72; const mk = (t, y) => new PointerEvent(t, { pointerId: 9, clientX: X, clientY: y, bubbles: true, pointerType: 'touch' });
+            pad.dispatchEvent(mk('pointerdown', Y)); pad.dispatchEvent(mk('pointermove', Y - 30)); pad.dispatchEvent(mk('pointermove', Y - 60)); window.__joyUp = () => pad.dispatchEvent(mk('pointerup', Y - 60)); })()""")
+        time.sleep(2.5); vis = pg.is_visible('#joy'); shot('18b_joystick_walk'); pg.evaluate('window.__joyUp()'); time.sleep(.3)
+        x1, z1 = pg.evaluate('[__ps.G.S.lp.x, __ps.G.S.lp.z]'); print(f'  joystick walk moved {((x1-x0)**2+(z1-z0)**2)**.5:.2f} m')
+        check(((x1 - x0) ** 2 + (z1 - z0) ** 2) ** .5 > .3, f'{name}: joystick moves the hunter'); check(vis, f'{name}: joystick shown while dragging')
+        pg.locator('[data-act=crouch]').tap(); time.sleep(.3); check(pg.evaluate('__ps.G.S.crouch') == True, f'{name}: crouch button'); pg.locator('[data-act=crouch]').tap(); time.sleep(.2)
+        pg.locator('[data-act=sprint]').tap(); time.sleep(.2); check(pg.evaluate('__ps.G.S.sprint') == True, f'{name}: sprint button'); pg.locator('[data-act=sprint]').tap(); time.sleep(.2)
+        # stands: walk up to the camp stand (place the hunter next to it) -> climb button appears and works
+        pg.evaluate("(() => { const S = __ps.G.S, st = S.T.stands[0]; S.lp.x = st.x + 3; S.lp.z = st.z; S.match.placeEye(S.lp); })()"); time.sleep(1)
+        check(pg.is_visible('[data-act=climb]'), f'{name}: climb button near a stand')
+        if pg.is_visible('[data-act=climb]'): pg.locator('[data-act=climb]').tap(); time.sleep(1); check(pg.evaluate('__ps.G.S.lp.stand') == 0, f'{name}: climbed the stand'); shot('18c_up_the_stand'); pg.locator('[data-act=climb]').tap(); time.sleep(.6); check(pg.evaluate('__ps.G.S.lp.stand') == -1, f'{name}: climbed down')
+        # rotate the phone mid-hunt: flip to the other orientation, everything must re-layout
+        pg.set_viewport_size({'width': h, 'height': w}); pg.evaluate("window.dispatchEvent(new Event('orientationchange'))"); time.sleep(1.5); shot('18d_rotated_mid_hunt')
+        check(pg.evaluate('__ps.G.active') == True, f'{name}: hunt continues after rotation'); hud_check(name + ' rotated', h, w)
+        pg.set_viewport_size({'width': w, 'height': h}); pg.evaluate("window.dispatchEvent(new Event('orientationchange'))"); time.sleep(1.2); hud_check(name + ' rotated back', w, h)
         # aim with a touch drag on the aim pad
-        y0 = pg.evaluate('__ps.G.S.yaw'); pg.evaluate("""(() => { const pad = document.querySelector('#aimpad'); const mk = (t, x) => new PointerEvent(t, { pointerId: 7, clientX: x, clientY: 200, bubbles: true, pointerType: 'touch' }); pad.dispatchEvent(mk('pointerdown', 100)); pad.dispatchEvent(mk('pointermove', 180)); pad.dispatchEvent(mk('pointerup', 180)); })()""")
+        y0 = pg.evaluate('__ps.G.S.yaw'); pg.evaluate("""(() => { const pad = document.querySelector('#aimpad'); const mk = (t, x) => new PointerEvent(t, { pointerId: 7, clientX: x, clientY: 200, bubbles: true, pointerType: 'touch' }); const X = innerWidth * .62; pad.dispatchEvent(mk('pointerdown', X)); pad.dispatchEvent(mk('pointermove', X + 80)); pad.dispatchEvent(mk('pointerup', X + 80)); })()""")
         check(abs(pg.evaluate('__ps.G.S.yaw') - y0) > .05, f'{name}: drag turns view')
         # frame the nearest dino through the scope (no firing)
         pg.add_script_tag(path='/workspace/dino-game/tests/autoaim.js')
-        pg.evaluate("(() => { __ps.G.autoAim = (S) => { window.__autoAim(S); S.firing = false; S.zoomF = .45; }; })()"); time.sleep(1.5); shot('19_scope_on_dino')
-        pg.evaluate("(() => { __ps.G.autoAim = (S) => { window.__autoAim(S); S.firing = false; S.zoomF = .3; }; })()"); time.sleep(.6)
+        pg.evaluate("(() => { __ps.G.autoAim = (S) => { window.__autoAim(S); PS_GAME.botMove = null; S.firing = false; S.zoomF = .45; }; })()"); time.sleep(1.5); shot('19_scope_on_dino')
+        pg.evaluate("(() => { __ps.G.autoAim = (S) => { window.__autoAim(S); PS_GAME.botMove = null; S.firing = false; S.zoomF = .3; }; })()"); time.sleep(.6)
         pg.locator('[data-act=xray]').tap(); time.sleep(1.2); shot('20_hunter_vision_scoped')
-        pg.evaluate("(() => { __ps.G.autoAim = (S) => { window.__autoAim(S); S.firing = false; if (S.scoped) PS_GAME.act('scope'); }; })()"); time.sleep(.8); shot('20b_hunter_vision_wide')
-        pg.evaluate("(() => { __ps.G.autoAim = null; })()")
+        pg.evaluate("(() => { __ps.G.autoAim = (S) => { window.__autoAim(S); PS_GAME.botMove = null; S.firing = false; if (S.scoped) PS_GAME.act('scope'); }; })()"); time.sleep(.8); shot('20b_hunter_vision_wide')
+        pg.evaluate("(() => { __ps.G.autoAim = null; PS_GAME.botMove = null; })()")
         fired0 = pg.evaluate('__ps.G.S.stats.shots'); pg.locator('#fireBtn').tap(); time.sleep(.3); check(pg.evaluate('__ps.G.S.stats.shots') == fired0 + 1, f'{name}: fire button shoots')
         pg.locator('[data-act=switch]').tap(); pg.locator('[data-act=pause]').tap(); time.sleep(.4); shot('21_pause'); check(pg.is_visible('#pauseMenu'), f'{name}: pause menu')
         pg.locator('#pauseMenu [data-act=quit]').tap(); time.sleep(1.5); print('  after quit:', pg.evaluate('({active: __ps.G.active, map: !document.querySelector("#s-map").classList.contains("hidden"), ui: !document.querySelector("#ui").classList.contains("hidden")})')); check(pg.is_visible('#s-map'), f'{name}: quit returns to map')

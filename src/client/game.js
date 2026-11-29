@@ -68,7 +68,7 @@
     else if (a === 'reload') reload();
     else if (a === 'switch') { selectWeapon((S.cur + 1) % S.loadout.length); AU.ui(); }
     else if (a === 'crouch') { S.crouch = !S.crouch; if (S.crouch) S.sprint = false; AU.ui(); }
-    else if (a === 'sprint') { S.sprint = !S.sprint; if (S.sprint) { S.crouch = false; S.scoped = false; updScope(); } AU.ui(); }
+    else if (a === 'sprint') { S.sprint = !S.sprint; S.sprintMoved = false; if (S.sprint) { S.crouch = false; S.scoped = false; updScope(); } AU.ui(); }
     else if (a === 'climb') climb();
     else if (a === 'medkit' || a === 'adren' || a === 'xray') useItem(a);
   }
@@ -212,7 +212,7 @@
     for (const w of S.loadout) if (w.reloadT > 0) { w.reloadT -= rdt; if (w.reloadT <= 0) { w.reloadT = 0; w.ammo = w.W.mag; if (w === S.loadout[S.cur]) updAmmo(); } }
     if (S.fireEdge && !S.firing && S.t - (S.fireEdgeT || 0) > .3) S.fireEdge = false; if (S.firing || S.fireEdge) tryFire(); S.recoil *= Math.pow(.02, rdt);
     // movement (same shared code offline and as client prediction online)
-    const lp = S.lp; const [mx, mz, ml] = S.down || S.ended ? [0, 0, 0] : moveIntent(); if (ml < .1 && S.sprint && !keys.ShiftLeft && !keys.ShiftRight && !G.botMove) S.sprint = false;
+    const lp = S.lp; const [mx, mz, ml] = S.down || S.ended ? [0, 0, 0] : moveIntent(); if (ml >= .1 && S.sprint) S.sprintMoved = true; if (ml < .1 && S.sprint && S.sprintMoved && !keys.ShiftLeft && !keys.ShiftRight && !G.botMove) { S.sprint = false; S.sprintMoved = false; }
     const fl = { sprint: S.sprint && !S.scoped, crouch: S.crouch }, scopeSlow = S.scoped ? .5 : 1;
     if (S.match) S.match.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl); else S.mover.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl);
     if (lp.sprint === false && S.sprint && lp.sta < 5) S.sprint = false;
