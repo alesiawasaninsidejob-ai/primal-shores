@@ -233,6 +233,32 @@
       P.push({ g: xf(cyl(.05, .05, 5, 5), 3, 2.5, 5), m: 2 }); P.push({ g: xf(box(1.4, .8, .02), 3.7, 4.5, 5), m: 4 }); }
     return mergeG(P); }
   // ---------- hunters (co-op partners / rivals) ----------
+  // ---------- jeep: open-top expedition 4x4, built from primitives (forward = +x, ground at y = 0) ----------
+  function jeepModel() { const g = new THREE.Group(), paint = std('jeepPaint', { color: 0x5a6238, roughness: .72, metalness: .15 }), dark = std('jeepDark', { color: 0x23241e, roughness: .9 }),
+      tire = std('jeepTire', { color: 0x161616, roughness: .95 }), chrome = std('jeepMetal', { color: 0x9a9a92, roughness: .35, metalness: .8 }), seat = std('jeepSeat', { color: 0x5a3a22, roughness: .9 }),
+      glass = new THREE.MeshStandardMaterial({ color: 0xa8c8d8, roughness: .1, metalness: .2, transparent: true, opacity: .28, depthWrite: false }), lamp = new THREE.MeshStandardMaterial({ color: 0xfff4d0, emissive: 0xfff0c0, emissiveIntensity: .6 }), mud = std('jeepMud', { color: 0x5a4632, roughness: 1 });
+    const box = (w, h, d, m, x, y, z, ry, rz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); if (ry) b.rotation.y = ry; if (rz) b.rotation.z = rz; b.castShadow = true; b.receiveShadow = true; g.add(b); return b; };
+    const cyl = (r, l, m, x, y, z, ax, seg) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg || 10), m); c.position.set(x, y, z); if (ax === 'z') c.rotation.x = Math.PI / 2; if (ax === 'x') c.rotation.z = Math.PI / 2; c.castShadow = true; g.add(c); return c; };
+    box(3.7, .5, 1.75, paint, 0, .95, 0); box(3.5, .18, 1.6, mud, 0, .62, 0); // tub + mud-splashed sills
+    box(1.25, .32, 1.62, paint, 1.25, 1.33, 0, 0, -.06); box(.12, .42, 1.5, dark, 1.9, 1.05, 0); // hood + grille
+    for (let i = -3; i <= 3; i++) box(.04, .3, .05, chrome, 1.97, 1.07, i * .18); // grille slats
+    for (const sz of [-.62, .62]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .06, 12), lamp); l.rotation.z = Math.PI / 2; l.position.set(1.97, 1.18, sz); g.add(l); }
+    box(.25, .14, 1.95, dark, 2.0, .72, 0); box(.25, .14, 1.95, dark, -1.9, .72, 0); // bumpers
+    for (const sx of [1.15, -1.15]) for (const sz of [-.93, .93]) { box(.95, .1, .32, paint, sx, 1.08, sz * 1.02); }
+    // windshield frame + glass, tilted back
+    const ws = new THREE.Group(); ws.position.set(.58, 1.2, 0); ws.rotation.z = .28; g.add(ws);
+    for (const sz of [-.8, .8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.06, .62, .06), paint); p.position.set(0, .31, sz); ws.add(p); } { const t = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, 1.66), paint); t.position.set(0, .62, 0); ws.add(t); const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.58, .56), glass); gl.rotation.y = Math.PI / 2; gl.position.set(0, .31, 0); ws.add(gl); }
+    // roll bar
+    for (const sz of [-.78, .78]) { cyl(.045, .95, chrome, -.75, 1.65, sz); } cyl(.045, 1.6, chrome, -.75, 2.1, 0, 'z');
+    for (const sz of [-.78, .78]) { const t = cyl(.04, 1.05, chrome, -1.2, 1.62, sz); t.rotation.z = .9; }
+    // seats + wheel + spare
+    for (const sz of [-.42, .42]) { box(.55, .14, .5, seat, -.3, 1.25, sz); box(.12, .6, .5, seat, -.58, 1.52, sz, 0, .15); }
+    const sw = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 6, 16), dark); sw.position.set(.18, 1.5, -.42); sw.rotation.y = Math.PI / 2; sw.rotation.x = .5; g.add(sw);
+    cyl(.36, .26, tire, -1.98, 1.15, 0, 'x', 14);
+    const wheels = []; for (const sx of [1.15, -1.15]) for (const sz of [-.86, .86]) { const w = new THREE.Group(); w.position.set(sx, .44, sz); g.add(w);
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(.44, .44, .32, 16), tire); t.rotation.x = Math.PI / 2; t.castShadow = true; w.add(t);
+      const hb = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .34, 8), chrome); hb.rotation.x = Math.PI / 2; w.add(hb); for (let k = 0; k < 4; k++) { const tr = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .335), tire); tr.position.set(Math.cos(k * 1.57) * .4, Math.sin(k * 1.57) * .4, 0); w.add(tr); } wheels.push(w); }
+    g.userData.wheels = wheels; g.userData.front = wheels.filter(w => w.position.x > 0); return g; }
   function hunterModel(col) { const g = new THREE.Group(), cloth = std('cl' + col, { color: col, roughness: .9 }), pants = std('pants', { color: 0x4a4632, roughness: .95 }), skinM = std('hskin', { color: 0xc89878, roughness: .7 }), dark = std('gun', { color: 0x2a2a2c, roughness: .4, metalness: .6 }), hat = std('hat', { color: 0x6a5030, roughness: .9 });
     const M = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = true; return o; };
     const hips = new THREE.Group(); hips.position.y = .95; g.add(hips); const torso = new THREE.Group(); hips.add(torso);
@@ -270,5 +296,5 @@
     hand(.0, -.075, .12, .15); hand(-.005, -.06, cls === 'bow' ? -.05 : -.32, -.2);
     const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: PS_TEX.sprite('flash'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false })); flash.position.set(0, .015, muzzleZ - .05); flash.scale.setScalar(cls === 'shotgun' || cls === 'heavy' ? .32 : .22); flash.visible = false; g.add(flash);
     g.userData = { flash, mag, muzzleZ, kick: 0 }; return g; }
-  window.PS_MODELS = { makeDino, animDino, treeGeo, rockGeo, bushGeo, fernGeo, grassGeo, standGeo, hideGeo, landmarkGeo, hunterModel, viewModel, mergeG, xf, tint, std, PART_COL, setQuality: (q) => { QUALITY = q; }, get quality() { return QUALITY; } };
+  window.PS_MODELS = { jeepModel, makeDino, animDino, treeGeo, rockGeo, bushGeo, fernGeo, grassGeo, standGeo, hideGeo, landmarkGeo, hunterModel, viewModel, mergeG, xf, tint, std, PART_COL, setQuality: (q) => { QUALITY = q; }, get quality() { return QUALITY; } };
 })();

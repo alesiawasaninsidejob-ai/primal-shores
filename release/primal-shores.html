@@ -180,6 +180,17 @@ input[type=range]{accent-color:#e8b04a}
   .hud-right{flex-direction:column;right:calc(8px + var(--safe-r))}.hud-tl{max-width:34vw}.hud-tl .panel{font-size:12px}}
 @media (orientation:portrait){.hud-left{top:calc(42% + var(--safe-t));bottom:auto}.hud-move{left:50%;transform:translateX(-50%);bottom:calc(18px + var(--safe-b))}.joy.idle{left:calc(80px + var(--safe-l));bottom:calc(150px + var(--safe-b))}
   .hud-bc{bottom:auto;top:calc(114px + var(--safe-t));left:calc(8px + var(--safe-l));transform:none;width:44vw}.hud-right{bottom:calc(16px + var(--safe-b))}}
+
+.cashpop{position:absolute;left:50%;top:34%;transform:translateX(-50%);font-weight:900;font-size:34px;color:#7fe07a;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.6);pointer-events:none;animation:cashUp 1.5s ease-out forwards;z-index:30}.cashpop.weak{color:var(--gold2)}
+@keyframes cashUp{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
+.bounty{margin:4px 0}
+
+.drive{position:absolute;right:calc(14px + var(--safe-r));bottom:calc(18px + var(--safe-b));display:flex;gap:12px;align-items:flex-end;z-index:6}
+.pedal{pointer-events:auto;border:2px solid rgba(255,255,255,.35);border-radius:18px;color:#fff;font-weight:900;letter-spacing:1px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pedal small{display:block;font-size:9px;font-weight:600;opacity:.75;letter-spacing:0}
+.pedal.gas{width:86px;height:118px;background:linear-gradient(#3e8a3a,#24561f);font-size:18px}.pedal.brake{width:86px;height:78px;background:linear-gradient(#8a3a32,#55201b);font-size:14px}
+.pedal.on{filter:brightness(1.35);transform:scale(.96)}
+body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mrow{display:none}
 </style>
 </head><body>
 <canvas id="gl"></canvas>
@@ -282,14 +293,14 @@ input[type=range]{accent-color:#e8b04a}
   };
   // ---------- REGIONS & HUNTS ----------
   const REGIONS = [
-    { id: 'fern', name: 'Fern Bay', desc: 'Lush lowland coast. A gentle start.', lvl: 1, pal: { grass: 0x5d8a3a, grass2: 0x7aa04a, rock: 0x8a8270, sand: 0xd8c890, sky: 0x9cc8ec, fog: 0xbcd8e8, sun: 0xfff2d8, tree: 0x2f6a2a, water: 0x2a7a9a }, time: 'day' },
-    { id: 'ash', name: 'Ashen Highlands', desc: 'Volcanic ridges under smoky skies.', lvl: 3, pal: { grass: 0x6a6a3a, grass2: 0x8a7a4a, rock: 0x4a4440, sand: 0x6a5a4a, sky: 0xc8a080, fog: 0xa08878, sun: 0xffc890, tree: 0x4a5a2a, water: 0x6a3a2a }, time: 'dusk' },
-    { id: 'marsh', name: 'Mangrove Marsh', desc: 'Steaming wetlands full of ambushers.', lvl: 6, pal: { grass: 0x3f6a3a, grass2: 0x5a7a3a, rock: 0x5a5a4a, sand: 0x6a6a4a, sky: 0xa8c0a8, fog: 0x98b098, sun: 0xf0f0c0, tree: 0x24502a, water: 0x3a5a4a }, time: 'humid' },
-    { id: 'frost', name: 'Frostpeak Isle', desc: 'Snowbound tundra and feathered killers.', lvl: 9, pal: { grass: 0xb8c4c8, grass2: 0xdfe8ec, rock: 0x6a7480, sand: 0xc0c8cc, sky: 0xc8d8ea, fog: 0xdde6ee, sun: 0xf0f4ff, tree: 0x2a4a3a, water: 0x3a5a7a }, time: 'snow' },
-    { id: 'titan', name: 'Titan Caldera', desc: 'A lost crater where the giants rule.', lvl: 11, pal: { grass: 0x6a5a2a, grass2: 0x8a6a3a, rock: 0x3a2a26, sand: 0x8a6040, sky: 0xe07850, fog: 0xa05a40, sun: 0xffa070, tree: 0x3a4a1a, water: 0xa04020 }, time: 'red' }
+    { id: 'fern', herds: [['galli', 36], ['para', 24]], name: 'Fern Bay', desc: 'Lush lowland coast. A gentle start.', lvl: 1, pal: { grass: 0x5d8a3a, grass2: 0x7aa04a, rock: 0x8a8270, sand: 0xd8c890, sky: 0x9cc8ec, fog: 0xbcd8e8, sun: 0xfff2d8, tree: 0x2f6a2a, water: 0x2a7a9a }, time: 'day' },
+    { id: 'ash', herds: [['pachy', 26], ['trike', 18]], name: 'Ashen Highlands', desc: 'Volcanic ridges under smoky skies.', lvl: 3, pal: { grass: 0x6a6a3a, grass2: 0x8a7a4a, rock: 0x4a4440, sand: 0x6a5a4a, sky: 0xc8a080, fog: 0xa08878, sun: 0xffc890, tree: 0x4a5a2a, water: 0x6a3a2a }, time: 'dusk' },
+    { id: 'marsh', herds: [['galli', 30], ['brachi', 15]], name: 'Mangrove Marsh', desc: 'Steaming wetlands full of ambushers.', lvl: 6, pal: { grass: 0x3f6a3a, grass2: 0x5a7a3a, rock: 0x5a5a4a, sand: 0x6a6a4a, sky: 0xa8c0a8, fog: 0x98b098, sun: 0xf0f0c0, tree: 0x24502a, water: 0x3a5a4a }, time: 'humid' },
+    { id: 'frost', herds: [['edmo', 34], ['styra', 18]], name: 'Frostpeak Isle', desc: 'Snowbound tundra and feathered killers.', lvl: 9, pal: { grass: 0xb8c4c8, grass2: 0xdfe8ec, rock: 0x6a7480, sand: 0xc0c8cc, sky: 0xc8d8ea, fog: 0xdde6ee, sun: 0xf0f4ff, tree: 0x2a4a3a, water: 0x3a5a7a }, time: 'snow' },
+    { id: 'titan', herds: [['trike', 22], ['argo', 15]], name: 'Titan Caldera', desc: 'A lost crater where the giants rule.', lvl: 11, pal: { grass: 0x6a5a2a, grass2: 0x8a6a3a, rock: 0x3a2a26, sand: 0x8a6040, sky: 0xe07850, fog: 0xa05a40, sun: 0xffa070, tree: 0x3a4a1a, water: 0xa04020 }, time: 'red' }
   ];
-  // t: kill | trophy | timed | survival | boss
-  // goal: [{sp, n, req}] req: 'weak' (head/heart kill) | 'head' ; spawn: [[sp,count]] ; time seconds
+  // t: kill | trophy | cull | survival | boss   (no hunt has a clock: hunts end on objective, death or quit; only versus races are timed)
+  // goal: [{sp, n, req}] req: 'weak' (head/heart kill) | 'head' ; spawn: [[sp,count]] ; waves: survival waves, each starts once the last one is down
   const H = (id, region, name, t, goal, spawn, extra) => Object.assign({ id, region, name, t, goal, spawn, reward: { cash: 0, amber: 0, xp: 0 } }, extra || {});
   const HUNTS = [
     // Fern Bay
@@ -298,8 +309,8 @@ input[type=range]{accent-color:#e8b04a}
     H('f3', 'fern', 'Spitters', 'kill', [{ sp: 'dilo', n: 4 }], [['dilo', 4], ['galli', 3]], { brief: 'Dilophosaurus rush anything they spot. Crouch, close in, shoot first.' }),
     H('f4', 'fern', 'Clean Shot', 'trophy', [{ sp: 'galli', n: 2, req: 'weak' }], [['galli', 6]], { brief: 'Trophy hunt: two Gallimimus with head or heart shots.' }),
     H('f5', 'fern', 'Plated Giant', 'trophy', [{ sp: 'stego', n: 1, trophy: 1 }], [['stego', 3], ['para', 2]], { brief: 'A record Stegosaurus roams the island. Track down the marked giant.' }),
-    H('f6', 'fern', 'Dusk Ambush', 'survival', [], [['dilo', 3]], { time: 90, waves: [['dilo', 3], ['dilo', 4], ['dilo', 5]], brief: 'Survive 90 seconds of Dilophosaurus attacks.' }),
-    H('f7', 'fern', 'Against the Clock', 'timed', [{ sp: '*herb', n: 5 }], [['galli', 7], ['para', 5]], { time: 210, brief: 'Take five herbivores in 210 seconds. Shots spook the herd!' }),
+    H('f6', 'fern', 'Dusk Ambush', 'survival', [], [['dilo', 3]], { waves: [['dilo', 3], ['dilo', 4], ['dilo', 5]], brief: 'Hold out through three waves of Dilophosaurus attacks.' }),
+    H('f7', 'fern', 'Herd Cull', 'cull', [{ sp: '*herb', n: 6 }], [['galli', 7], ['para', 5]], { brief: 'Thin the herds: take six herbivores. Shots spook the whole herd!' }),
     H('f8', 'fern', 'BOSS: Old Scar', 'boss', [{ sp: 'allo', n: 1, boss: 1 }], [['galli', 3]], { boss: { sp: 'allo', name: 'Old Scar', hp: 3.2, size: 1.4 }, brief: 'A scarred Allosaurus rules Fern Bay. End its reign.' }),
     // Ashen Highlands
     H('a1', 'ash', 'Headbutters', 'kill', [{ sp: 'pachy', n: 3 }], [['pachy', 5]], { brief: 'Pachycephalosaurus charge when hurt. Keep distance.' }),
@@ -307,8 +318,8 @@ input[type=range]{accent-color:#e8b04a}
     H('a3', 'ash', 'Bull Hunters', 'kill', [{ sp: 'carno', n: 2 }], [['carno', 3]], { brief: 'Carnotaurus are fast and furious.' }),
     H('a4', 'ash', 'Living Tank', 'trophy', [{ sp: 'anky', n: 1, trophy: 1 }], [['anky', 3]], { brief: 'Armor everywhere — find the soft head.' }),
     H('a5', 'ash', 'Heart of Ash', 'trophy', [{ sp: 'trike', n: 2, req: 'weak' }], [['trike', 4]], { brief: 'Two Triceratops, clean kills only.' }),
-    H('a6', 'ash', 'Ember Rush', 'survival', [], [['carno', 1], ['pachy', 2]], { time: 120, waves: [['pachy', 3], ['carno', 1], ['pachy', 3], ['carno', 2]], brief: 'Survive two minutes. A stand keeps small biters off you.' }),
-    H('a7', 'ash', 'Ridge Sprint', 'timed', [{ sp: '*any', n: 6 }], [['pachy', 6], ['carno', 1], ['trike', 1]], { time: 210, brief: 'Six kills, any species, 210 seconds.' }),
+    H('a6', 'ash', 'Ember Rush', 'survival', [], [['carno', 1], ['pachy', 2]], { waves: [['pachy', 3], ['carno', 1], ['pachy', 3], ['carno', 2]], brief: 'Hold out through four waves. A stand keeps small biters off you.' }),
+    H('a7', 'ash', 'Ridge Sweep', 'cull', [{ sp: '*any', n: 7 }], [['pachy', 6], ['carno', 1], ['trike', 1]], { brief: 'Sweep the ridges: seven kills, any species.' }),
     H('a8', 'ash', 'BOSS: Ashmaw', 'boss', [{ sp: 'rex', n: 1, boss: 1 }], [['pachy', 2]], { boss: { sp: 'rex', name: 'Ashmaw', hp: 2.4, size: 1.25 }, brief: 'The volcano tyrant. Bring heavy firepower.' }),
     // Mangrove Marsh
     H('m1', 'marsh', 'Pack Tactics', 'kill', [{ sp: 'raptor', n: 6 }], [['raptor', 8]], { brief: 'Velociraptors hunt in packs. Don\'t let them flank you.' }),
@@ -316,8 +327,8 @@ input[type=range]{accent-color:#e8b04a}
     H('m3', 'marsh', 'River Fisher', 'kill', [{ sp: 'bary', n: 2 }], [['bary', 3]], { brief: 'Baryonyx stalk the shallows.' }),
     H('m4', 'marsh', 'Gentle Giant', 'trophy', [{ sp: 'brachi', n: 1, trophy: 1 }], [['brachi', 2], ['raptor', 3]], { brief: 'A colossal Brachiosaurus. A once-in-a-lifetime trophy.' }),
     H('m5', 'marsh', 'Silent Marsh', 'trophy', [{ sp: 'raptor', n: 4, req: 'head' }], [['raptor', 7]], { brief: 'Four raptor headshots.' }),
-    H('m6', 'marsh', 'Swamp Siege', 'survival', [], [['raptor', 4]], { time: 120, waves: [['raptor', 5], ['ptera', 2], ['raptor', 6], ['bary', 1]], brief: 'Find a stand or a blind and hold it for two minutes.' }),
-    H('m7', 'marsh', 'Mud Run', 'timed', [{ sp: '*any', n: 8 }], [['raptor', 6], ['ptera', 3]], { time: 210, brief: 'Eight kills in 210 seconds.' }),
+    H('m6', 'marsh', 'Swamp Siege', 'survival', [], [['raptor', 4]], { waves: [['raptor', 5], ['ptera', 2], ['raptor', 6], ['bary', 1]], brief: 'Find a stand or a blind and hold it through four waves.' }),
+    H('m7', 'marsh', 'Mud Run', 'cull', [{ sp: '*any', n: 9 }], [['raptor', 6], ['ptera', 3]], { brief: 'Clear the mud flats: nine kills.' }),
     H('m8', 'marsh', 'BOSS: Marsh King', 'boss', [{ sp: 'spino', n: 1, boss: 1 }], [['raptor', 3]], { boss: { sp: 'spino', name: 'Marsh King', hp: 2.6, size: 1.25 }, brief: 'The sail-backed king of the marsh.' }),
     // Frostpeak Isle
     H('p1', 'frost', 'Tundra Herd', 'kill', [{ sp: 'edmo', n: 3 }], [['edmo', 6]], { brief: 'Edmontosaurus migrate across the ice.' }),
@@ -325,22 +336,21 @@ input[type=range]{accent-color:#e8b04a}
     H('p3', 'frost', 'Spiked Crowns', 'kill', [{ sp: 'styra', n: 2 }], [['styra', 3], ['edmo', 2]], { brief: 'Styracosaurus defend their herd fiercely.' }),
     H('p4', 'frost', 'Scythe Claws', 'trophy', [{ sp: 'theri', n: 1, trophy: 1 }], [['theri', 3]], { brief: 'A huge Therizinosaurus. Mind the claws.' }),
     H('p5', 'frost', 'Cold Precision', 'trophy', [{ sp: 'edmo', n: 3, req: 'weak' }], [['edmo', 6]], { brief: 'Three clean Edmontosaurus kills.' }),
-    H('p6', 'frost', 'Blizzard', 'survival', [], [['utah', 3]], { time: 150, waves: [['utah', 4], ['utah', 4], ['theri', 1], ['utah', 6]], brief: 'Survive 150 seconds in the storm.' }),
-    H('p7', 'frost', 'Frozen Clock', 'timed', [{ sp: '*any', n: 8 }], [['edmo', 5], ['utah', 4]], { time: 210, brief: 'Eight kills before the storm hits.' }),
+    H('p6', 'frost', 'Blizzard', 'survival', [], [['utah', 3]], { waves: [['utah', 4], ['utah', 4], ['theri', 1], ['utah', 6]], brief: 'Survive four waves in the storm.' }),
+    H('p7', 'frost', 'Frozen Tally', 'cull', [{ sp: '*any', n: 9 }], [['edmo', 5], ['utah', 4]], { brief: 'Nine kills on the ice, any species.' }),
     H('p8', 'frost', 'BOSS: Frostfang', 'boss', [{ sp: 'giga', n: 1, boss: 1 }], [['utah', 3]], { boss: { sp: 'giga', name: 'Frostfang', hp: 2.6, size: 1.25 }, brief: 'The ice titan. Nothing survives its bite.' }),
     // Titan Caldera
     H('t1', 'titan', 'Crater Stalkers', 'kill', [{ sp: 'mega', n: 4 }], [['mega', 5]], { brief: 'Megaraptors roam the crater rim.' }),
     H('t2', 'titan', 'Earthshaker', 'trophy', [{ sp: 'argo', n: 1, trophy: 1 }], [['argo', 2], ['mega', 2]], { brief: 'The largest animal ever to walk. Bring it down.' }),
     H('t3', 'titan', 'Tyrant Valley', 'kill', [{ sp: 'rex', n: 2 }], [['rex', 2], ['mega', 2]], { brief: 'Two Tyrannosaurus share this valley.' }),
-    H('t4', 'titan', 'Last Stand', 'survival', [], [['mega', 3]], { time: 180, waves: [['mega', 4], ['carno', 2], ['mega', 5], ['rex', 1], ['mega', 6]], brief: 'Survive three minutes of the caldera\'s worst.' }),
-    H('t5', 'titan', 'Apex Gauntlet', 'timed', [{ sp: '*carn', n: 6 }], [['mega', 4], ['carno', 2], ['spino', 1]], { time: 240, brief: 'Six predators in four minutes.' }),
+    H('t4', 'titan', 'Last Stand', 'survival', [], [['mega', 3]], { waves: [['mega', 4], ['carno', 2], ['mega', 5], ['rex', 1], ['mega', 6]], brief: 'Survive five waves of the caldera\'s worst.' }),
+    H('t5', 'titan', 'Apex Gauntlet', 'cull', [{ sp: '*carn', n: 7 }], [['mega', 4], ['carno', 2], ['spino', 1]], { brief: 'Run the gauntlet: seven predators.' }),
     H('t6', 'titan', 'BOSS: Behemoth', 'boss', [{ sp: 'rex', n: 1, boss: 1 }], [['mega', 3]], { boss: { sp: 'rex', name: 'Behemoth', hp: 3.2, size: 1.5, armor: .8 }, brief: 'The alpha of all predators. The final hunt.' })
   ];
   // rewards scale with region index
   HUNTS.forEach(h => { const ri = REGIONS.findIndex(r => r.id === h.region); const k = Math.pow(1.75, ri);
-    const m = { kill: 1, trophy: 1.3, timed: 1.2, survival: 1.4, boss: 3 }[h.t];
-    h.reward = { cash: Math.round(900 * k * m / 50) * 50, amber: h.t === 'boss' ? 25 + ri * 10 : (h.t === 'trophy' ? 5 : 2), xp: Math.round(120 * k * m) };
-    if (!h.time && h.t !== 'survival') h.time = h.t === 'boss' ? 300 : 360; });
+    const m = { kill: 1, trophy: 1.3, cull: 1.25, survival: 1.4 + .05 * ((h.waves || []).length - 3), boss: 3 }[h.t];
+    h.reward = { cash: Math.round(900 * k * m / 50) * 50, amber: h.t === 'boss' ? 25 + ri * 10 : (h.t === 'trophy' ? 5 : 2), xp: Math.round(120 * k * m) }; delete h.time; });
   const HERB = { galli: 1, para: 1, stego: 1, pachy: 1, anky: 1, trike: 1, brachi: 1, edmo: 1, styra: 1, argo: 1, theri: 1 };
   function goalMatch(goalSp, sp) { if (goalSp === '*any') return true; if (goalSp === '*herb') return !!HERB[sp]; if (goalSp === '*carn') return !HERB[sp]; return goalSp === sp; }
   const XP_LEVELS = []; for (let i = 0, t = 0; i < 40; i++) { XP_LEVELS.push(t); t += Math.round(300 * Math.pow(1.25, i)); }
@@ -440,12 +450,12 @@ input[type=range]{accent-color:#e8b04a}
       const sl = t.slope(px, pz), dens = sm(.47, .62, fbm(px / 115, pz / 115, s + 300, 3)) * .42 * SY.forest + .018, roll = orng(), sz = orng();
       if (clear(px, pz)) continue;
       if (sl < .75 && roll < dens * (r > 470 ? 1.6 : 1)) { let pick = orng() * ksum, k = 0; while (k < kw.length - 1 && pick > kw[k]) { pick -= kw[k]; k++; } const sc = .75 + sz * .8; obs.push({ t: 0, k, x: px, z: pz, y: h, s: sc, r: .42 * sc, ht: 7 * sc, rot: orng() * 6.283 }); }
-      else if (roll > 1 - (.012 + Math.min(.06, sl * .03))) { const sc = .7 + sz * sz * 3.4; obs.push({ t: 1, k: 0, x: px, z: pz, y: h, s: sc, r: sc * .82, ht: sc * 1.1, rot: orng() * 6.283 }); }
+      else if (roll > 1 - (.012 + Math.min(.06, sl * .03))) { const sc = .7 + sz * sz * 3.4; obs.push({ t: 1, k: 0, x: px, z: pz, y: h, s: sc, r: sc * 1.04, ht: sc * 1.1, rot: orng() * 6.283 }); }
     }
     t.stands.forEach((st, i) => obs.push({ t: 2, k: i, x: st.x, z: st.z, y: st.g, s: 1, r: 1.9, ht: 6 }));
     t.hides.forEach((hd, i) => { for (let a = 0; a < 5; a++) { const an = hd.rot + a / 5 * 4.4 + .9; obs.push({ t: 4, k: i, x: hd.x + Math.cos(an) * 2.3, z: hd.z + Math.sin(an) * 2.3, y: hd.y, s: 1, r: .45, ht: 1.6 }); } });
     t.landmarks.forEach(l => { const c = Math.cos(l.rot), sn = Math.sin(l.rot); for (const [lx, lz, lr] of LM_COL[l.type] || []) obs.push({ t: 3, k: 0, x: l.x + lx * c - lz * sn, z: l.z + lx * sn + lz * c, y: l.y, s: 1, r: lr, ht: l.type === 'nest' ? 1 : 12 }); });
-    const grid = new Array(GN * GN); for (let i = 0; i < obs.length; i++) { const o = obs[i]; const i0 = Math.floor((o.x - o.r + T_HALF) / CELL), i1 = Math.floor((o.x + o.r + T_HALF) / CELL), j0 = Math.floor((o.z - o.r + T_HALF) / CELL), j1 = Math.floor((o.z + o.r + T_HALF) / CELL);
+    const grid = new Array(GN * GN); for (let i = 0; i < obs.length; i++) { const o = obs[i]; const rr = o.r + 2.5, i0 = Math.floor((o.x - rr + T_HALF) / CELL), i1 = Math.floor((o.x + rr + T_HALF) / CELL), j0 = Math.floor((o.z - rr + T_HALF) / CELL), j1 = Math.floor((o.z + rr + T_HALF) / CELL); // padded by the widest body so a body near a cell edge still sees the obstacle
       for (let a = Math.max(0, i0); a <= Math.min(GN - 1, i1); a++) for (let b = Math.max(0, j0); b <= Math.min(GN - 1, j1); b++) (grid[b * GN + a] = grid[b * GN + a] || []).push(o); }
     t.obs = obs;
     t.near = (x, z) => { const a = Math.floor((x + T_HALF) / CELL), b = Math.floor((z + T_HALF) / CELL); if (a < 0 || b < 0 || a >= GN || b >= GN) return null; return grid[b * GN + a] || null; };
@@ -456,11 +466,76 @@ input[type=range]{accent-color:#e8b04a}
       for (const o of L) { if (skipStand != null && o.t === 2 && o.k === skipStand) continue; const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), m = o.r + r; if (d < m) { if (d < 1e-4) { x += m; } else { x = o.x + dx / d * m; z = o.z + dz / d * m; } moved = true; } }
       if (!moved) break; } return [x, z]; }
   // hunter / animal ground movement with slope limit, deep-water block, obstacles and the map boundary
-  function moveBody(T, x, z, nx, nz, r, o) { o = o || {}; const maxSl = o.maxSlope || 1.05, deep = o.deep == null ? 1.1 : o.deep;
-    const ok = (ax, az) => { const h = T.h(ax, az); if (h < WATER - deep) return false; const dh = h - T.h(x, z), dl = Math.hypot(ax - x, az - z) || 1e-3; return !(dh > 0 && dh / dl > maxSl && T.slope(ax, az) > maxSl * .85); };
+  // hunter / animal ground movement: sub-stepped (<= .3 m per step, so no big frame or network step can tunnel through a ridge,
+  // bank or rock), slope limit at the centre AND at the leading edge of the body (so you stop with your body radius clear of a
+  // wall instead of leaning into it), axis sliding along walls, deep-water block, obstacles and the map boundary
+  function moveStep(T, x, z, nx, nz, r, maxSl, deep, lim, edge) { const h0 = T.h(x, z);
+    const ok = (ax, az) => { const h = T.h(ax, az); if (h < WATER - deep) return false; const dh = h - h0, dl = Math.hypot(ax - x, az - z) || 1e-3;
+      if (dh > 0 && dh / dl > maxSl && (T.slope(ax, az) > maxSl * .85 || dh / dl > maxSl * 1.4)) return false;
+      const ux = (ax - x) / dl, uz = (az - z) / dl; for (const [cx, cz] of [[ux, uz], [ux * .7 - uz * .7, uz * .7 + ux * .7], [ux * .7 + uz * .7, uz * .7 - ux * .7]]) { // leading edge of the body
+        if (!edge) break; const fx = ax + cx * r, fz = az + cz * r, rise = T.h(fx, fz) - Math.max(h, h0); if (rise > maxSl * 1.25 * r && rise > T.h(x + cx * r, z + cz * r) - h0 + 1e-3) return false; }
+      return true; };
     let tx = nx, tz = nz; if (!ok(tx, tz)) { if (ok(nx, z)) { tx = nx; tz = z; } else if (ok(x, nz)) { tx = x; tz = nz; } else { tx = x; tz = z; } }
-    [tx, tz] = pushOut(T, tx, tz, r); const rr = Math.hypot(tx, tz), lim = o.lim || PLAY_R; if (rr > lim) { tx *= lim / rr; tz *= lim / rr; }
-    return [tx, tz]; }
+    [tx, tz] = pushOut(T, tx, tz, r); const rr = Math.hypot(tx, tz); if (rr > lim) { tx *= lim / rr; tz *= lim / rr; }
+    if (T.h(tx, tz) < WATER - deep && T.h(x, z) >= WATER - deep) { tx = x; tz = z; } // never shoved into deep water
+    { const dh = T.h(tx, tz) - h0, dl = Math.hypot(tx - x, tz - z); if (dl > 1e-4 && dh > 0 && dh / dl > maxSl * 1.4) { tx = x; tz = z; } } // obstacle push-out may not shove the body up a wall
+    const inObs = (ax, az) => { for (const o of T.near(ax, az) || []) if (o.t !== 2 && Math.hypot(ax - o.x, az - o.z) < o.r + r * .8) return true; return false; };
+    if (inObs(tx, tz) && !inObs(x, z)) { tx = x; tz = z; } // wedged between two obstacles: stay put
+    if (api.trace) api.trace.push([tx, tz]); return [tx, tz]; }
+  function moveBody(T, x, z, nx, nz, r, o) { o = o || {}; const maxSl = o.maxSlope || 1.05, deep = o.deep == null ? 1.1 : o.deep, lim = o.lim || PLAY_R;
+    const dx = nx - x, dz = nz - z, n = Math.min(80, Math.max(1, Math.ceil(Math.hypot(dx, dz) / .3))); let cx = x, cz = z;
+    for (let k = 1; k <= n; k++) { const gx = x + dx * k / n, gz = z + dz * k / n; // aim at the next point on the requested line, from wherever we got to
+      const q = moveStep(T, cx, cz, gx, gz, r, maxSl, deep, lim, o.edge); if (Math.hypot(q[0] - cx, q[1] - cz) < 1e-5 && k > 1) { const q2 = moveStep(T, cx, cz, cx + dx / n, cz + dz / n, r, maxSl, deep, lim, o.edge); cx = q2[0]; cz = q2[1]; } else { cx = q[0]; cz = q[1]; } }
+    return [cx, cz]; }
+  // steepest local gradient (rise per metre) at a point, sampled over the 2 m heightfield cell scale
+  // every kill pays: species value (size / danger) x body weight, +50% for a head / heart kill; herd animals pay less each
+  // (small grazers least) so the big herds don't flood the economy
+  function killCash(dn, weak) { const S = SPECIES[dn.sp]; const danger = S.beh === 'aggressive' ? 1.15 : S.beh === 'defensive' ? 1.05 : 1;
+    const herd = dn.herd != null && !dn.trophy && !dn.boss ? (S.H < 2 ? .3 : S.H < 3 ? .45 : .6) : 1;
+    return Math.max(10, Math.round(S.value * (dn.kg / ((S.kg[0] + S.kg[1]) / 2)) * danger * herd * (weak ? 1.5 : 1) * (dn.trophy ? 2.5 : 1) * (dn.boss ? 3 : 1) / 10) * 10); }
+  // ---------- jeeps ----------
+  // body = two circles (front / rear axle); same terrain rules as hunters: sub-stepped (<= .25 m), climb limit, deep-water
+  // block, obstacles and the map edge. A blocked jeep stops dead (bounces back a little) instead of passing through.
+  const JEEP = { r: 1.05, axle: 1.15, maxV: 17, revV: 5.5, acc: 6.5, brake: 15, drag: .35, roll: 1.2, turn: 1.05, maxSlope: .8, deep: .75, wade: WATER - .3, hp: 220, seatY: 1.45, enterR: 4.6 };
+  function jeepPts(x, z, h) { const c = Math.cos(h) * JEEP.axle, s = Math.sin(h) * JEEP.axle; return [[x + c, z + s], [x - c, z - s]]; }
+  function jeepFree(T, x, z, h, ox, oz, dinos) { // can the jeep body sit at (x,z,h) having come from (ox,oz)?
+    if (Math.hypot(x, z) > PLAY_R - 2) return false; const pts = jeepPts(x, z, h), o0 = jeepPts(ox, oz, h);
+    for (let i = 0; i < 2; i++) { const [px, pz] = pts[i], g = T.h(px, pz); if (g < WATER - JEEP.deep) return false;
+      const [qx, qz] = o0[i], dl = Math.hypot(px - qx, pz - qz), dh = g - T.h(qx, qz); if (dl > 1e-4 && dh > 0 && dh / dl > JEEP.maxSlope * 1.6 && T.slope(px, pz) > JEEP.maxSlope) return false;
+      for (const o of T.near(px, pz) || []) if (Math.hypot(px - o.x, pz - o.z) < o.r + JEEP.r) return false; }
+    for (const o of T.near(x, z) || []) if (Math.hypot(x - o.x, z - o.z) < o.r + JEEP.r) return false; // middle of the body too
+    const hf = T.h(pts[0][0], pts[0][1]), hb = T.h(pts[1][0], pts[1][1]); if (Math.abs(hf - hb) / (2 * JEEP.axle) > 1.15) return false; // would stand on its nose / tail on a cliff
+    if (dinos) for (const d of dinos) { if (d.st === 'dead' || d.alt > 2) continue; const br = Math.min(1.6, Math.max(.45, body(d.sp, d.size).H * .32)); if (Math.abs(d.x - x) + Math.abs(d.z - z) > 12) continue; for (const [px, pz] of pts) if (Math.hypot(px - d.x, pz - d.z) < br + JEEP.r * .8) return 'dino'; }
+    return true; }
+  function jeepPose(T, j) { const [f, b] = jeepPts(j.x, j.z, j.h), hf = T.h(f[0], f[1]), hb = T.h(b[0], b[1]); const sx = -Math.sin(j.h) * .9, sz = Math.cos(j.h) * .9, hl = T.h(j.x + sx, j.z + sz), hr = T.h(j.x - sx, j.z - sz);
+    j.y = Math.max((hf + hb) / 2, Math.min(hf, hb) + .1, WATER - JEEP.deep); j.pitch = Math.atan2(hf - hb, 2 * JEEP.axle); j.roll = Math.atan2(hl - hr, 1.8); }
+  // advance a jeep one tick from its driver's input; returns impact speed if it hit something
+  function driveJeep(T, j, inp, dt, dinos) { inp = inp || {}; const th = Math.max(-1, Math.min(1, +inp.th || 0)), st = Math.max(-1, Math.min(1, +inp.st || 0)), br = !!inp.b;
+    const wade = T.h(j.x, j.z) < JEEP.wade, top = JEEP.maxV * (wade ? .45 : 1), slope = (T.h(...jeepPts(j.x, j.z, j.h)[0]) - T.h(...jeepPts(j.x, j.z, j.h)[1])) / (2 * JEEP.axle);
+    if (br) j.v -= Math.sign(j.v) * Math.min(Math.abs(j.v), JEEP.brake * dt);
+    else if (th > 0) j.v += (j.v < 0 ? JEEP.brake : JEEP.acc) * th * dt; else if (th < 0) j.v += (j.v > 0 ? -JEEP.brake : -JEEP.acc * .7) * -th * dt;
+    else j.v -= Math.sign(j.v) * Math.min(Math.abs(j.v), JEEP.roll * dt);
+    j.v -= j.v * JEEP.drag * dt * (wade ? 4 : 1) + slope * 4.5 * dt; j.v = Math.max(-JEEP.revV, Math.min(top, j.v)); if (Math.abs(j.v) < .02 && !th) j.v = 0;
+    { const nh = j.h + st * JEEP.turn * Math.max(-1, Math.min(1, j.v / 4)) * Math.min(dt, .1) * Math.max(1, dt / .1) * (1 - Math.min(.45, Math.abs(j.v) / 40)); if (jeepFree(T, j.x, j.z, nh, j.x, j.z) === true) j.h = nh; } // never swing the body into a rock / wall
+    const L = j.v * dt, n = Math.max(1, Math.ceil(Math.abs(L) / .25)); let hit = 0;
+    for (let k = 0; k < n; k++) { const nx = j.x + Math.cos(j.h) * L / n, nz = j.z + Math.sin(j.h) * L / n, ok = jeepFree(T, nx, nz, j.h, j.x, j.z, dinos);
+      if (ok === true) { j.x = nx; j.z = nz; } else { hit = Math.abs(j.v); j.v = ok === 'dino' ? j.v * .25 : -j.v * .2; if (ok !== true) j.hitDino = ok === 'dino'; break; } }
+    if (jeepFree(T, j.x, j.z, j.h, j.x, j.z) !== true) jeepUnstick(T, j);
+    jeepPose(T, j); return hit; }
+  function jeepUnstick(T, j) { // safety net: a jeep that somehow overlaps a rock / cliff / deep water is moved to the nearest free spot
+    for (let r = .5; r < 12; r += .5) for (let a = 0; a < 16; a++) { const x = j.x + Math.cos(a * .3927) * r, z = j.z + Math.sin(a * .3927) * r; if (jeepFree(T, x, z, j.h, x, z) === true) { j.x = x; j.z = z; j.v = 0; return true; } } return false; }
+  function seatPos(j, seat) { const c = Math.cos(j.h), s = Math.sin(j.h), f = -.25, side = seat ? .48 : -.48; return [j.x + c * f - s * side, j.z + s * f + c * side]; }
+  const PL_MOVE = { edge: 1 }; // hunters also test the leading edge of their body
+  function grad(T, x, z) { const e = .5, gx = (T.h(x + e, z) - T.h(x - e, z)) / (2 * e), gz = (T.h(x, z + e) - T.h(x, z - e)) / (2 * e); return [gx, gz, Math.hypot(gx, gz)]; }
+  // lowest the camera may ever be: clear of the terrain around the lens (near-plane radius) and above the water surface
+  function camFloor(T, x, z) { let hm = T.h(x, z); for (let k = 0; k < 8; k++) { const a = k * .785; hm = Math.max(hm, T.h(x + Math.cos(a) * .35, z + Math.sin(a) * .35)); } return Math.max(hm + .4, WATER + .45); }
+  // safety net: a hunter left standing on a cliff face slides down it; one that ends up in deep water, off the map or inside an
+  // obstacle is put back on the last safe spot
+  function settle(T, p, dt) { const nIt = dt == null ? 24 : Math.max(1, Math.min(24, Math.ceil(dt * 30))); for (let it = 0; it < nIt; it++) { const [gx, gz, g] = grad(T, p.x, p.z); if (g < 1.6) break; const q = moveStep(T, p.x, p.z, p.x - gx / g * .3, p.z - gz / g * .3, .4, 99, 1, PLAY_R); if (Math.hypot(q[0] - p.x, q[1] - p.z) < .01) break; p.x = q[0]; p.z = q[1]; } // slide at up to 9 m/s
+    const [px, pz] = pushOut(T, p.x, p.z, .4); p.x = px; p.z = pz;
+    const bad = !isFinite(p.x) || !isFinite(p.z) || T.h(p.x, p.z) < WATER - 1.15 || Math.hypot(p.x, p.z) > PLAY_R + .5 || (T.near(p.x, p.z) || []).some(o => o.t !== 2 && Math.hypot(p.x - o.x, p.z - o.z) < o.r * .9);
+    if (bad && p.safe) { p.x = p.safe[0]; p.z = p.safe[1]; if (api.trace) api.trace.push(['snap', p.x, p.z]); } else if (!bad) p.safe = [p.x, p.z]; }
+  function rockTop(o) { return o.s * .66; }
   // ray vs tree trunks, rocks, stand legs and landmark parts (2D circles with a height range)
   function rayObs(T, o, d, maxT) { let best = Infinity; const seen = new Set(), hl = Math.hypot(d[0], d[2]); if (hl < 1e-4) return best;
     for (let t = 0; t <= maxT + CELL; t += CELL * .5) { const L = T.near(o[0] + d[0] * Math.min(t, maxT), o[2] + d[2] * Math.min(t, maxT)); if (!L) continue;
@@ -561,7 +636,7 @@ input[type=range]{accent-color:#e8b04a}
       this.hunt = huntById(o.hunt) || HUNTS[0]; this.mode = o.mode || 'solo'; this.seed = (o.seed == null ? strSeed(this.hunt.id) : o.seed) >>> 0;
       this.region = Math.max(0, REGIONS.findIndex(r => r.id === this.hunt.region)); this.T = terrain(this.seed % 100000, this.region); this.rng = mulberry(this.seed ^ 0x9e3779b9);
       this.t = 0; this.dinos = []; this.nid = 1; this.events = []; this.proj = []; this.over = false; this.result = null; this.respawnQ = [];
-      this.timeLimit = o.timeLimit || (this.mode === 'versus' ? D.VERSUS_TIME : (this.hunt.time || 300));
+      this.timeLimit = this.mode === 'versus' ? (o.timeLimit || D.VERSUS_TIME) : Infinity; // only versus races have a clock
       this.goals = (this.hunt.goal || []).map(g => Object.assign({ have: 0 }, g)); this.waveIdx = 0;
       this.players = {}; (o.players || [{ id: 1, name: 'Hunter' }]).forEach((p, i) => this.addPlayer(p, i));
       const mul = this.mode === 'versus' ? 1.5 : (this.mode === 'coop' ? 1 + .25 * (Object.keys(this.players).length - 1) : 1);
@@ -569,30 +644,34 @@ input[type=range]{accent-color:#e8b04a}
       for (const [sp, n] of this.spawnList) for (let i = 0; i < n; i++) this.spawn(sp, {});
       const tg = this.goals.find(g => g.trophy); if (tg) { const c = this.dinos.find(d => d.sp === tg.sp); if (c) this.makeTrophy(c); else this.spawn(tg.sp, { trophy: 1 }); }
       if (this.hunt.boss) this.bossT = 4;
+      // big herbivore herds roam every map (15-40 head each; herdScale trims them on low-end devices / busy co-op servers)
+      this.jeeps = []; this.placeJeeps();
+      this.herds = []; const hs = o.herdScale == null ? 1 : +o.herdScale; const R = REGIONS[this.region];
+      if (hs > 0) for (const [sp, n] of (R.herds || [])) this.spawnHerd(sp, Math.max(15, Math.min(40, Math.round(n * hs))));
       this.hpScale = this.mode === 'coop' ? 1 + .45 * (Object.keys(this.players).length - 1) : 1;
     }
     addPlayer(p, i) { const T = this.T, a = -1.9 + i * .55, x = T.camp.x + Math.cos(a) * 9, z = T.camp.z + Math.sin(a) * 9;
       const pl = this.players[p.id] = { id: p.id, name: p.name || 'Hunter', stand: -1, x, y: 0, z, yaw: a, pitch: 0, hp: 100, down: 0, score: 0, kills: [], shots: 0, hits: 0, weak: 0, cash: 0, xp: 0, lastShot: -9, adren: 0, deaths: 0, crouch: false, sprint: false, hide: false, mv: 0, sta: 100 };
       this.placeEye(pl); }
-    placeEye(p) { if (p.stand >= 0) { const st = this.T.stands[p.stand]; p.x = st.x; p.z = st.z; p.y = st.y; } else p.y = this.T.h(p.x, p.z) + (p.crouch ? 1.05 : 1.62); p.hide = p.stand < 0 && this.T.hides.some(h => Math.hypot(h.x - p.x, h.z - p.z) < 2.6); }
+    placeEye(p) { if (p.stand >= 0) { const st = this.T.stands[p.stand]; p.x = st.x; p.z = st.z; p.y = st.y; } else p.y = Math.max(this.T.h(p.x, p.z) + (p.crouch ? 1.05 : 1.62), camFloor(this.T, p.x, p.z)); p.hide = p.stand < 0 && this.T.hides.some(h => Math.hypot(h.x - p.x, h.z - p.z) < 2.6); }
     // local movement (offline and client prediction); mx,mz = world-space move intent, |m| <= 1
-    movePlayer(pid, mx, mz, dt, fl) { const p = this.players[pid]; if (!p || p.down || this.over) return; fl = fl || {}; p.crouch = !!fl.crouch;
+    movePlayer(pid, mx, mz, dt, fl) { const p = this.players[pid]; if (!p || p.down || this.over) return; fl = fl || {}; if (p.veh != null) { const j = this.jeepOf && this.jeepOf(p); if (j) { this.placeSeat(p, j); return; } p.veh = null; } p.crouch = !!fl.crouch;
       if (p.stand >= 0) { p.mv = 0; p.sprint = false; p.sta = Math.min(100, p.sta + 11 * dt); this.placeEye(p); return; }
       let m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; m = 1; }
       const sprint = !!fl.sprint && !p.crouch && m > .5 && p.sta > 4, wade = this.T.h(p.x, p.z) < WATER - .25;
       const spd = (p.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.walk) * (wade ? .6 : 1) * (p.adren > 0 ? 1.15 : 1);
       p.sta = sprint ? Math.max(0, p.sta - 15 * dt) : Math.min(100, p.sta + 11 * dt); p.sprint = sprint;
-      const [nx, nz] = m > .02 ? moveBody(this.T, p.x, p.z, p.x + mx * spd * dt, p.z + mz * spd * dt, .4) : [p.x, p.z];
-      const v = Math.hypot(nx - p.x, nz - p.z) / Math.max(dt, 1e-3); p.mv += (v - p.mv) * Math.min(1, dt * 8); if (v < .05 && p.mv < .1) p.mv = 0; p.x = nx; p.z = nz; this.placeEye(p); }
+      const [nx, nz] = m > .02 ? moveBody(this.T, p.x, p.z, p.x + mx * spd * dt, p.z + mz * spd * dt, .4, PL_MOVE) : [p.x, p.z];
+      const v = Math.hypot(nx - p.x, nz - p.z) / Math.max(dt, 1e-3); p.mv += (v - p.mv) * Math.min(1, dt * 8); if (v < .05 && p.mv < .1) p.mv = 0; p.x = nx; p.z = nz; settle(this.T, p, dt); this.placeEye(p); }
     // server: validate a client-reported position (speed limit, terrain, obstacles, bounds). Returns true when the client must be corrected.
-    claimPos(pid, x, z, fl, now) { const p = this.players[pid]; if (!p || p.down || this.over) return false; fl = fl || {}; if (!isFinite(x) || !isFinite(z)) return true;
+    claimPos(pid, x, z, fl, now) { const p = this.players[pid]; if (!p || p.down || this.over) return false; fl = fl || {}; if (!isFinite(x) || !isFinite(z)) return true; if (p.veh != null) { p.lastMv = now; return false; } // seated: the server drives the jeep
       const dt = Math.max(.02, Math.min(.5, now - (p.lastMv == null ? now - .1 : p.lastMv))); p.lastMv = now; p.crouch = !!fl.crouch; p.sprint = !!fl.sprint && !p.crouch;
       if (p.stand >= 0) { p.mv = 0; this.placeEye(p); return Math.hypot(x - p.x, z - p.z) > 1; }
       const maxD = SPEED.sprint * 1.15 * 1.25 * dt + .6; let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), bad = false; if (d > maxD) { dx *= maxD / d; dz *= maxD / d; bad = true; }
-      const [nx, nz] = moveBody(this.T, p.x, p.z, p.x + dx, p.z + dz, .4); if (Math.hypot(nx - x, nz - z) > .9) bad = true;
-      const v = Math.hypot(nx - p.x, nz - p.z) / dt; p.mv += (v - p.mv) * .5; if (v < .05) p.mv *= .5; p.x = nx; p.z = nz; this.placeEye(p); return bad; }
+      const [nx, nz] = moveBody(this.T, p.x, p.z, p.x + dx, p.z + dz, .4, PL_MOVE); if (Math.hypot(nx - x, nz - z) > .9) bad = true;
+      const v = Math.hypot(nx - p.x, nz - p.z) / dt; p.mv += (v - p.mv) * .5; if (v < .05) p.mv *= .5; p.x = nx; p.z = nz; const sx = p.x, sz = p.z; settle(this.T, p, dt); if (Math.hypot(p.x - sx, p.z - sz) > .5) bad = true; this.placeEye(p); return bad; }
     // climb into the nearest stand, or climb down
-    climb(pid) { const p = this.players[pid]; if (!p || p.down || this.over) return false; const T = this.T;
+    climb(pid) { const p = this.players[pid]; if (!p || p.down || this.over || p.veh != null) return false; const T = this.T;
       if (p.stand >= 0) { const st = T.stands[p.stand]; let bx = st.x + 3.4, bz = st.z; for (let k = 0; k < 8; k++) { const a = p.yaw + Math.PI + k * .8, x = st.x + Math.cos(a) * 3.4, z = st.z + Math.sin(a) * 3.4; if (T.h(x, z) > WATER - .5 && pushOut(T, x, z, .4)[0] === x) { bx = x; bz = z; break; } }
         p.stand = -1; p.x = bx; p.z = bz; this.placeEye(p); this.emit({ k: 'climb', p: pid, s: -1, x: +bx.toFixed(2), z: +bz.toFixed(2) }); return true; }
       let bi = -1, bd = 4.2; T.stands.forEach((st, i) => { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; bi = i; } });
@@ -619,6 +698,75 @@ input[type=range]{accent-color:#e8b04a}
       if (o.boss) { const B = o.boss; dn.boss = 1; dn.size = B.size; dn.bossName = B.name; dn.maxhp = dn.hp = S.hp * B.hp * (this.hpScale || 1); dn.armor = B.armor || 1; dn.kg = Math.round(S.kg[1] * 1.3); dn.aggro = true; }
       this.dinos.push(dn); return dn;
     }
+    placeJeeps() { const T = this.T, r = mulberry(this.seed ^ 0x6a33f), c = T.camp, spots = [];
+      const tryAt = (x, z, h) => { if (Math.hypot(x, z) > PLAY_R - 30 || T.h(x, z) < WATER + .6 || T.slope(x, z) > .35) return false; if (jeepFree(T, x, z, h, x, z) !== true) return false; if (spots.some(q => Math.hypot(q[0] - x, q[1] - z) < 8)) return false; spots.push([x, z, h]); return true; };
+      for (let k = 0, got = 0; k < 200 && got < 2; k++) { const a = r() * 6.283, d = 13 + r() * 12; if (tryAt(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, a + 1.57)) got++; } // two at camp
+      for (let k = 0, got = 0; k < 400 && got < 5; k++) { const a = r() * 6.283, d = 90 + r() * 300; if (tryAt(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, r() * 6.283)) got++; } // more around the map
+      spots.forEach(([x, z, h], i) => { const j = { id: i + 1, x, z, h, y: 0, v: 0, pitch: 0, roll: 0, drv: null, pas: null, hp: JEEP.hp, inp: { th: 0, st: 0, b: 0 }, noiseT: 0 }; jeepPose(T, j); this.jeeps.push(j); }); }
+    jeepOf(p) { return p && p.veh != null ? this.jeeps.find(j => j.id === p.veh) : null; }
+    // enter the nearest jeep within reach (driver seat first), or leave the one you're in
+    useJeep(pid, want) { const p = this.players[pid]; if (!p || p.down || this.over || p.stand >= 0) return false; const T = this.T; let j = this.jeepOf(p);
+      if (j) { if (want === 'enter') return false; const seat = p.seat; if (seat === 0) j.drv = null; else j.pas = null; p.veh = null; p.seat = null; if (seat === 0) j.inp = { th: 0, st: 0, b: 0 };
+        let best = null; for (let k = 0; k < 16 && !best; k++) { const a = j.h + (seat ? 1.57 : -1.57) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .4, d = 2.3 + (k > 8 ? 1 : 0), x = j.x + Math.cos(a) * d, z = j.z + Math.sin(a) * d;
+          if (T.h(x, z) > WATER - 1 && T.slope(x, z) < 1.3 && pushOut(T, x, z, .4)[0] === x && Math.hypot(x, z) < PLAY_R) best = [x, z]; }
+        if (!best) best = seatPos(j, seat); p.x = best[0]; p.z = best[1]; p.safe = null; settle(T, p); this.placeEye(p); this.emit({ k: 'jeep', p: pid, j: j.id, a: 'exit', x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); return true; }
+      if (want === 'exit') return false; let bj = null, bd = JEEP.enterR; for (const q of this.jeeps) { if (q.hp <= 0 || (q.drv != null && q.pas != null)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; bj = q; } }
+      if (!bj) return false; const seat = bj.drv == null ? 0 : 1; if (seat === 0) bj.drv = pid; else bj.pas = pid; p.veh = bj.id; p.seat = seat; p.crouch = false; p.sprint = false; this.placeSeat(p, bj);
+      this.emit({ k: 'jeep', p: pid, j: bj.id, a: 'enter', seat }); return true; }
+    swapSeat(pid) { const p = this.players[pid], j = this.jeepOf(p); if (!j) return false; const other = p.seat === 0 ? 1 : 0; if ((other === 0 ? j.drv : j.pas) != null) return false;
+      if (p.seat === 0) { j.drv = null; j.inp = { th: 0, st: 0, b: 0 }; } else j.pas = null; if (other === 0) j.drv = pid; else j.pas = pid; p.seat = other; this.placeSeat(p, j); this.emit({ k: 'jeep', p: pid, j: j.id, a: 'seat', seat: other }); return true; }
+    drive(pid, inp) { const p = this.players[pid], j = this.jeepOf(p); if (!j || p.seat !== 0 || !inp) return false; j.inp = { th: Math.max(-1, Math.min(1, +inp.th || 0)), st: Math.max(-1, Math.min(1, +inp.st || 0)), b: inp.b ? 1 : 0 }; return true; }
+    placeSeat(p, j) { const [x, z] = seatPos(j, p.seat); p.x = x; p.z = z; p.y = Math.max(j.y + JEEP.seatY, camFloor(this.T, x, z)); p.mv = Math.abs(j.v); p.hide = false; }
+    jeepStep(dt) { const T = this.T;
+      for (const j of this.jeeps) { const dv = j.drv != null ? this.players[j.drv] : null; if (dv && (dv.down || dv.veh !== j.id)) { j.drv = null; j.inp = { th: 0, st: 0, b: 0 }; }
+        const pv = j.pas != null ? this.players[j.pas] : null; if (pv && (pv.veh !== j.id)) j.pas = null;
+        if (j.hp > 0 && (j.v !== 0 || j.drv != null)) { const hit = driveJeep(T, j, j.drv != null ? j.inp : { b: 1 }, dt, this.dinos); if (hit > 7) { j.hp -= (hit - 7) * 4; this.emit({ k: 'crash', j: j.id, v: +hit.toFixed(1) }); } }
+        // engine noise: the louder the faster; herds bolt, predators come looking for the driver
+        if (j.drv != null && j.hp > 0 && (j.noiseT -= dt) <= 0) { j.noiseT = .5; const R = 45 + Math.abs(j.v) * 6; this.alarm(j.x, j.z, R * (Math.abs(j.v) > 2 ? 1 : .5), j.drv);
+          for (const d of this.dinos) if (d.st !== 'dead' && SPECIES[d.sp].beh === 'aggressive' && Math.hypot(d.x - j.x, d.z - j.z) < R * 1.6) { d.aware = Math.max(d.aware || 0, 1.1); d.sus = j.drv; d.susX = j.x; d.susZ = j.z; } }
+        if (j.hp <= 0 && !j.wreck) { j.wreck = 1; j.hp = 0; j.v = 0; this.emit({ k: 'wreck', j: j.id }); for (const id of [j.drv, j.pas]) if (id != null) this.useJeep(id, 'exit'); }
+        for (const id of [j.drv, j.pas]) if (id != null && this.players[id]) this.placeSeat(this.players[id], j); } }
+    spawnHerd(sp, n) { const T = this.T, c = T.camp; let at = null;
+      for (let k = 0; k < 120 && !at; k++) { const a = this.rng() * 6.283, r = 140 + this.rng() * 230, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (Math.hypot(x, z) > PLAY_R - 90) continue;
+        let ok = 0; for (let j = 0; j < 9; j++) { const qx = x + Math.cos(j) * 14, qz = z + Math.sin(j) * 14; if (T.h(qx, qz) > WATER + .8 && T.slope(qx, qz) < .7) ok++; } if (ok >= 8) at = [x, z]; }
+      if (!at) return null; const H = { id: this.herds.length, sp, x: at[0], z: at[1], tx: at[0], tz: at[1], mode: 'graze', timer: 10 + this.rng() * 20, panic: 0, fleeA: 0, n: 0, spread: 4 + Math.sqrt(n) * 2.2 };
+      this.herds.push(H);
+      for (let i = 0; i < n; i++) { let x = 0, z = 0; for (let k = 0; k < 20; k++) { const a = this.rng() * 6.283, r = Math.sqrt(this.rng()) * H.spread; x = H.x + Math.cos(a) * r; z = H.z + Math.sin(a) * r; const q = pushOut(T, x, z, 1.2); if (q[0] === x && T.h(x, z) > WATER + .3) break; }
+        const dn = this.spawn(sp, { at: [x, z], size: .82 + this.rng() * .3 }); dn.herd = H.id; dn.perT = this.rng() * .5; }
+      return H; }
+    herdStep(dt) { // herd centre, grazing / moving phases and stampede timers
+      for (const H of this.herds) { let sx = 0, sz = 0, n = 0; for (const d of this.dinos) if (d.herd === H.id && d.st !== 'dead') { sx += d.x; sz += d.z; n++; } H.n = n; if (!n) continue; H.x = sx / n; H.z = sz / n;
+        if (H.panic > 0) { H.panic -= dt; const r = Math.hypot(H.x, H.z); if (r > PLAY_R - 70) { const inA = Math.atan2(-H.z, -H.x); H.fleeA += angDiff(inA, H.fleeA) * Math.min(1, dt * 1.5); } if (H.panic <= 0) { H.mode = 'graze'; H.timer = 15 + this.rng() * 15; } continue; }
+        H.timer -= dt; if (H.timer <= 0) { if (H.mode === 'graze') { for (let k = 0; k < 30; k++) { const a = this.rng() * 6.283, r = 40 + this.rng() * 60, x = H.x + Math.cos(a) * r, z = H.z + Math.sin(a) * r;
+              if (Math.hypot(x, z) < PLAY_R - 90 && this.T.h(x, z) > WATER + .8 && this.T.slope(x, z) < .7) { H.tx = x; H.tz = z; H.mode = 'move'; H.timer = 40; break; } } if (H.mode !== 'move') H.timer = 8; }
+          else { H.mode = 'graze'; H.timer = 15 + this.rng() * 25; } }
+        if (H.mode === 'move' && Math.hypot(H.tx - H.x, H.tz - H.z) < 8) { H.mode = 'graze'; H.timer = 15 + this.rng() * 25; } } }
+    stampede(H, fromX, fromZ) { if (!H) return; const fresh = H.panic <= 0; H.panic = Math.max(H.panic, 9 + this.rng() * 4); if (fresh) { H.fleeA = Math.atan2(H.z - fromZ, H.x - fromX) + (this.rng() - .5) * .6; this.emit({ k: 'stampede', h: H.id, sp: H.sp, x: Math.round(H.x), z: Math.round(H.z) }); } }
+    // a herd member's move: flock (cohesion to the herd centre, alignment with the herd's heading, separation from neighbours)
+    herdThink(dn, H, S, dt, alerted, from) { const T = this.T, runV = S.spd[1], walkV = S.spd[0];
+      if (alerted && from && H.panic <= 0) this.stampede(H, from.x, from.z);
+      if ((dn.sepT = (dn.sepT || 0) - dt) <= 0) { dn.sepT = .3 + this.rng() * .1; let sx = 0, sz = 0; const rr = 2.2 + body(dn.sp, dn.size).H * .9;
+        for (const o of this.dinos) { if (o === dn || o.herd !== dn.herd || o.st === 'dead') continue; const dx = dn.x - o.x, dz = dn.z - o.z, d = Math.abs(dx) + Math.abs(dz); if (d < rr * 1.4 && d > 1e-3) { const w = (rr * 1.4 - d) / (rr * 1.4) / d; sx += dx * w; sz += dz * w; } }
+        dn.sepX = sx; dn.sepZ = sz; }
+      const cx = H.x - dn.x, cz = H.z - dn.z, cd = Math.hypot(cx, cz) || 1; let gx = 0, gz = 0, v = 0, st = 'graze';
+      if (H.panic > 0) { gx = Math.cos(H.fleeA) * 1.6; gz = Math.sin(H.fleeA) * 1.6; const k = Math.max(0, cd - H.spread * .8) / H.spread * .8; gx += cx / cd * k; gz += cz / cd * k; v = runV * (.86 + (dn.id % 7) * .025); st = 'flee'; }
+      else if (H.mode === 'move') { const tx = H.tx - dn.x, tz = H.tz - dn.z, td = Math.hypot(tx, tz) || 1; gx = tx / td; gz = tz / td; const k = Math.max(0, cd - H.spread * .6) / H.spread; gx += cx / cd * k; gz += cz / cd * k; v = walkV * (.75 + (dn.id % 5) * .04); st = 'walk'; }
+      else { if (cd > H.spread) { gx = cx / cd; gz = cz / cd; v = walkV * .7; st = 'walk'; } else { if (dn.timer <= 0) { dn.timer = 4 + this.rng() * 8; dn.wander = this.rng() < .3 ? this.rng() * 6.283 : null; } if (dn.wander != null) { gx = Math.cos(dn.wander) * .4; gz = Math.sin(dn.wander) * .4; v = walkV * .35; st = 'walk'; } } }
+      gx += (dn.sepX || 0) * 1.6; gz += (dn.sepZ || 0) * 1.6; const gl = Math.hypot(gx, gz);
+      if (gl > .05) { if (!v) { v = walkV * .4; st = 'walk'; } } else v = 0;
+      dn.st = st; this.turnMove(dn, gl > .05 ? Math.atan2(gz, gx) : dn.h, v, dt, st === 'flee' ? 2.6 : 1.6, false); }
+    // predators that aren't after a hunter stalk the nearest herd, rush it and pull down a straggler
+    preyThink(dn, S, dt) { if (dn.feedT > 0) { dn.feedT -= dt; dn.st = 'graze'; dn.v = 0; return true; } if (dn.preyCd > 0) { dn.preyCd -= dt; return false; }
+      let H = dn.preyH != null ? this.herds[dn.preyH] : null; if (!H || !H.n) { H = null; let bd = 220; for (const h of this.herds) { if (!h.n) continue; const d = Math.hypot(h.x - dn.x, h.z - dn.z); if (d < bd) { bd = d; H = h; } } if (!H) { dn.preyCd = 8; return false; } dn.preyH = H.id; dn.chaseT = 0; }
+      const runV = S.spd[1], walkV = S.spd[0], dH = Math.hypot(H.x - dn.x, H.z - dn.z);
+      if (dH > H.spread + 30 && !dn.preyId) { dn.st = 'stalk'; this.turnMove(dn, Math.atan2(H.z - dn.z, H.x - dn.x), walkV * .9, dt, 1.4, false); return true; }
+      let pr = dn.preyId ? this.dinos.find(d => d.id === dn.preyId && d.st !== 'dead') : null;
+      if (!pr) { let bd = 1e9; for (const d of this.dinos) if (d.herd === H.id && d.st !== 'dead') { const dd = Math.hypot(d.x - dn.x, d.z - dn.z); if (dd < bd) { bd = dd; pr = d; } } if (!pr) return false; dn.preyId = pr.id; this.stampede(H, dn.x, dn.z); this.emit({ k: 'roar', id: dn.id }); }
+      dn.chaseT = (dn.chaseT || 0) + dt; const dx = pr.x - dn.x, dz = pr.z - dn.z, dist = Math.hypot(dx, dz), reach = S.atk.reach * dn.size + body(pr.sp, pr.size).H * .6 + 1.5;
+      if (H.panic > 0 && H.panic < 3) H.panic = 3; // keep the herd running while it's chased
+      if (dist < reach) { dn.st = 'attack'; dn.v = 0; if (dn.atkT <= 0) { dn.atkT = S.atk.int; pr.hp -= S.atk.dmg * 3 * dn.size; if (pr.hp <= 0) { this.kill(pr, 'body', null); dn.feedT = 25 + this.rng() * 20; dn.preyId = null; dn.preyH = null; dn.preyCd = 30; } } return true; }
+      if (dn.chaseT > 16) { dn.preyId = null; dn.preyH = null; dn.preyCd = 35 + this.rng() * 20; return false; }
+      dn.st = 'charge'; this.turnMove(dn, Math.atan2(dz, dx), runV * .92, dt, 2.4, false); return true; }
     nearestPlayer(x, z) { let best = null, bd = Infinity; for (const p of this.alivePlayers()) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } } return [best, bd]; }
     alarm(x, z, radius, by) { if (radius <= 0) return; for (const dn of this.dinos) { if (dn.st === 'dead') continue; if (Math.hypot(dn.x - x, dn.z - z) < radius) { dn.alarm = 12; dn.aware = 1.6; if (by != null) { dn.sus = by; const p = this.players[by]; if (p) { dn.susX = p.x; dn.susZ = p.z; } } if (!dn.target && by) dn.target = by; } } }
     setAim(pid, a) { const p = this.players[pid]; if (!p) return; p.yaw = +a.yaw || 0; p.pitch = Math.max(-1.5, Math.min(1.5, +a.pitch || 0)); }
@@ -626,6 +774,7 @@ input[type=range]{accent-color:#e8b04a}
     // shot: {w, lv, o:[x,y,z], d:[x,y,z], s:seed}
     shoot(pid, sh) {
       const p = this.players[pid]; if (!p || p.down || this.over) return false; const W = D.wStats(sh.w, sh.lv); if (!W) return false;
+      if (p.veh != null && p.seat === 0) return false; // the driver keeps both hands on the wheel
       if (this.t - p.lastShot < .75 / W.rate) return false; p.lastShot = this.t;
       let d = sh.d; const l = Math.hypot(d[0], d[1], d[2]); if (!(l > 0)) return false; d = [d[0] / l, d[1] / l, d[2] / l];
       let o = [p.x, p.y, p.z]; // server-authoritative origin (a client origin within 2.5 m of it is accepted for lag)
@@ -661,28 +810,32 @@ input[type=range]{accent-color:#e8b04a}
     kill(dn, part, pid) {
       dn.hp = 0; dn.st = 'dead'; dn.deadT = 0; dn.v = 0; const S = SPECIES[dn.sp]; const weak = !!WEAK_PARTS[part];
       const pts = Math.round(S.value / 10 * (weak ? 1.5 : 1) * (dn.trophy ? 2 : 1) * (dn.boss ? 3 : 1));
-      const cash = Math.round(S.value * (dn.kg / ((S.kg[0] + S.kg[1]) / 2)) * (weak ? 1.5 : 1) * (dn.trophy ? 2.5 : 1) * (dn.boss ? 3 : 1) / 10) * 10;
+      const cash = killCash(dn, weak);
       const xp = Math.round(S.xp * (weak ? 1.25 : 1) * (dn.boss ? 2 : 1));
       const p = this.players[pid];
       const rec = { sp: dn.sp, kg: dn.kg, part, weak, trophy: dn.trophy, boss: dn.boss, name: dn.bossName || null, pts, cash };
       if (p) { p.score += pts; p.cash += cash; p.xp += xp; if (weak) p.weak++; p.kills.push(rec); }
       this.emit({ k: 'kill', id: dn.id, p: pid, part, pts, cash, weak, sp: dn.sp, kg: dn.kg, trophy: dn.trophy, boss: dn.boss });
-      if (this.mode !== 'versus') for (const g of this.goals) { if (g.have >= g.n) continue; if (!D.goalMatch(g.sp, dn.sp)) continue; if (g.trophy && !dn.trophy) continue; if (g.boss && !dn.boss) continue;
+      if (this.mode !== 'versus' && p) for (const g of this.goals) { if (g.have >= g.n) continue; if (!D.goalMatch(g.sp, dn.sp)) continue; if (g.trophy && !dn.trophy) continue; if (g.boss && !dn.boss) continue;
         if (g.req === 'weak' && !weak) continue; if (g.req === 'head' && part !== 'head') continue; g.have++; this.emit({ k: 'goal', goals: this.goals.map(g => g.have) }); break; }
-      if (!dn.boss && this.hunt.t !== 'survival') { const isGoal = this.mode === 'versus' || this.goals.some(g => D.goalMatch(g.sp, dn.sp)); this.respawnQ.push({ sp: dn.sp, at: this.t + (isGoal ? 6 + this.rng() * 8 : 25 + this.rng() * 15), trophy: dn.trophy && !this.goalsDone() }); }
+      if (!dn.boss && this.hunt.t !== 'survival' && dn.herd == null) { const isGoal = this.mode === 'versus' || this.goals.some(g => D.goalMatch(g.sp, dn.sp)); this.respawnQ.push({ sp: dn.sp, at: this.t + (isGoal ? 6 + this.rng() * 8 : 25 + this.rng() * 15), trophy: dn.trophy && !this.goalsDone() }); }
       this.checkEnd();
     }
     goalsDone() { return this.goals.length > 0 && this.goals.every(g => g.have >= g.n); }
     checkEnd() {
       if (this.over) return; const h = this.hunt;
       if (this.mode !== 'versus' && h.t !== 'survival' && this.goalsDone()) return this.finish(true, 'complete');
-      if (this.t >= this.timeLimit) { if (this.mode === 'versus') return this.finish(true, 'time'); return this.finish(h.t === 'survival', h.t === 'survival' ? 'survived' : 'timeout'); }
+      if (this.mode === 'versus' && this.t >= this.timeLimit) return this.finish(true, 'time');
+      if (this.mode !== 'versus' && h.t === 'survival' && h.waves && this.waveIdx >= h.waves.length && !this.dinos.some(d => d.wave && d.st !== 'dead')) return this.finish(true, 'survived');
       const pl = Object.values(this.players); if (pl.length && pl.every(p => p.down) && this.mode !== 'versus') return this.finish(false, 'killed');
     }
     finish(win, reason) { this.over = true; const ps = {}; for (const id in this.players) { const p = this.players[id]; ps[id] = { name: p.name, score: p.score, kills: p.kills, shots: p.shots, hits: p.hits, weak: p.weak, cash: p.cash, xp: p.xp, deaths: p.deaths }; }
       let winner = null; if (this.mode === 'versus') { let best = -1; for (const id in ps) if (ps[id].score > best) { best = ps[id].score; winner = id; } }
       this.result = { win, reason, time: Math.round(this.t), players: ps, winner, hunt: this.hunt.id, mode: this.mode }; this.emit({ k: 'end', result: this.result }); }
-    hurtPlayer(p, dmg, dn) { if (p.down) return; p.hp -= dmg; this.emit({ k: 'hurt', p: p.id, dmg, hp: Math.max(0, p.hp), by: dn.id });
+    hurtPlayer(p, dmg, dn) { if (p.down) return; const j = this.jeepOf(p);
+      if (j) { j.hp -= dmg * 1.3; const a = Math.atan2(j.z - dn.z, j.x - dn.x); for (let k = 0; k < 6; k++) { const nx = j.x + Math.cos(a) * .25, nz = j.z + Math.sin(a) * .25; if (jeepFree(this.T, nx, nz, j.h, j.x, j.z) !== true) break; j.x = nx; j.z = nz; } j.v *= .3; jeepPose(this.T, j);
+        this.emit({ k: 'jeephit', j: j.id, by: dn.id, hp: Math.max(0, Math.round(j.hp)) }); dmg = Math.round(dmg * .3); if (j.hp <= 0) { this.jeepStep(0); } }
+      p.hp -= dmg; this.emit({ k: 'hurt', p: p.id, dmg, hp: Math.max(0, p.hp), by: dn.id });
       if (p.hp <= 0) { p.hp = 0; p.down = this.mode === 'solo' ? 999 : (this.mode === 'versus' ? 8 : 12); p.deaths++; if (this.mode === 'versus') p.score = Math.max(0, p.score - 50);
         this.emit({ k: 'down', p: p.id, t: p.down }); for (const d of this.dinos) if (d.target === p.id) { d.target = null; d.alarm = 0; } this.checkEnd(); } }
     step(dt) {
@@ -691,10 +844,16 @@ input[type=range]{accent-color:#e8b04a}
       for (const p of Object.values(this.players)) { if (p.adren > 0) p.adren -= dt; if (p.down && p.down < 900) { p.down -= dt; if (p.down <= 0) { p.down = 0; p.hp = this.mode === 'versus' ? 100 : 50; this.emit({ k: 'up', p: p.id, hp: p.hp }); } } }
       // boss arrival
       if (this.bossT != null && this.bossT > 0) { this.bossT -= dt; if (this.bossT <= 0) { const bd = this.spawn(this.hunt.boss.sp, { boss: this.hunt.boss, minR: 170, maxR: 230 }); this.emit({ k: 'boss', id: bd.id, name: bd.bossName }); this.emit({ k: 'roar', id: bd.id }); } }
+      if (this.jeeps.length) this.jeepStep(dt);
+      if (this.herds.length) this.herdStep(dt);
       // survival waves
-      if (this.hunt.t === 'survival' && this.hunt.waves && this.mode !== 'versus') { const per = this.timeLimit / (this.hunt.waves.length + 1);
-        while (this.waveIdx < this.hunt.waves.length && this.t >= per * (this.waveIdx + 1) - per * .7) { const [sp, n] = this.hunt.waves[this.waveIdx]; const cnt = Math.round(n * (this.hpScale > 1 ? 1.3 : 1));
-          for (let i = 0; i < cnt; i++) this.spawn(sp, { aggro: true, minR: 110, maxR: 180 }); this.waveIdx++; this.emit({ k: 'wave', n: this.waveIdx, of: this.hunt.waves.length }); } }
+      if (this.hunt.t === 'survival' && this.hunt.waves && this.mode !== 'versus') { // the next wave comes a few seconds after the last one is down
+        for (const d of this.dinos) if (d.wave && d.st !== 'dead' && this.t - d.waveT > 75) { // a straggler that never closed in breaks off, so a wave can always end
+          let nd = 1e9; for (const p of Object.values(this.players)) if (!p.down) nd = Math.min(nd, Math.hypot(p.x - d.x, p.z - d.z)); if (nd > 25) { d.wave = 0; d.aggro = false; d.st = 'flee'; d.timer = 0; } }
+        if (this.waveIdx < this.hunt.waves.length && !this.dinos.some(d => d.wave && d.st !== 'dead')) { if (this.waveAt == null) this.waveAt = this.t + (this.waveIdx ? 6 : 8);
+          if (this.t >= this.waveAt) { this.waveAt = null; const [sp, n] = this.hunt.waves[this.waveIdx]; const cnt = Math.round(n * (this.hpScale > 1 ? 1.3 : 1));
+            for (let i = 0; i < cnt; i++) { const w = this.spawn(sp, { aggro: true, minR: 110, maxR: 180 }); if (w) { w.wave = 1; w.waveT = this.t; } } this.waveIdx++; this.emit({ k: 'wave', n: this.waveIdx, of: this.hunt.waves.length }); } }
+        if (this.waveIdx >= this.hunt.waves.length) this.checkEnd(); }
       else if (this.hunt.t === 'survival' && this.mode === 'versus') { /* versus on survival map: keep pressure */ if (this.dinos.filter(d => d.st !== 'dead').length < 4) this.spawn(this.hunt.spawn[0][0], { aggro: true }); }
       // respawns
       for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.t >= r.at) { this.respawnQ.splice(i, 1); this.spawn(r.sp, { trophy: r.trophy, minR: 140, maxR: 300 }); } }
@@ -715,7 +874,7 @@ input[type=range]{accent-color:#e8b04a}
         if (dn.st === 'dead') { dn.deadT += dt; if (dn.deadT > 45 && this.dinos.length > 12) this.dinos.splice(i, 1); continue; }
         if (dn.poison.length) { let pd = 0, by = null; dn.poison = dn.poison.filter(q => { q.t -= dt; pd += q.dps * dt; by = q.by; return q.t > 0; }); dn.ptick = (dn.ptick || 0) + pd; if (dn.ptick >= 5) { const a = Math.round(dn.ptick); dn.ptick = 0; dn.hp -= a; this.emit({ k: 'hit', id: dn.id, p: by, part: 'poison', dmg: a }); if (dn.hp <= 0) { this.kill(dn, 'body', by); continue; } } }
         this.think(dn, dt);
-        if (dn.st === 'gone') { this.dinos.splice(i, 1); if (this.hunt.t !== 'survival' && !dn.boss) this.respawnQ.push({ sp: dn.sp, at: this.t + 4, trophy: dn.trophy }); this.emit({ k: 'escape', id: dn.id, sp: dn.sp, trophy: dn.trophy }); }
+        if (dn.st === 'gone') { this.dinos.splice(i, 1); if (this.hunt.t !== 'survival' && !dn.boss && dn.herd == null) this.respawnQ.push({ sp: dn.sp, at: this.t + 4, trophy: dn.trophy }); this.emit({ k: 'escape', id: dn.id, sp: dn.sp, trophy: dn.trophy }); }
       }
       for (const dn of this.dinos) { if (!dn.hist) dn.hist = []; dn.hist.push([this.t, dn.x, dn.y, dn.z, dn.h, dn.alt || 0]); if (dn.hist.length > 14) dn.hist.shift(); }
       this.checkEnd();
@@ -767,6 +926,8 @@ input[type=range]{accent-color:#e8b04a}
         else { dn.st = 'attack'; v = 0; if (dn.atkT <= 0) { dn.atkT = S.atk.int; this.hurtPlayer(hostile, Math.round(S.atk.dmg * (dn.boss ? .8 : .85) * (dn.enraged ? 1.25 : 1)), dn); } }
         if (dn.boss && !dn.roared && dist < 170) { dn.roared = 1; this.emit({ k: 'roar', id: dn.id }); }
         if (beh === 'defensive' && !dn.hurt && dist > 70) { dn.target = null; dn.aware = .6; }
+      } else if (dn.herd != null && this.herds[dn.herd]) { this.herdThink(dn, this.herds[dn.herd], S, dt, alerted, susOk ? sus : (alerted ? np : null)); return;
+      } else if (beh === 'aggressive' && !dn.aggro && !dn.boss && this.herds.length && this.preyThink(dn, S, dt)) { return;
       } else if ((beh === 'skittish' || beh === 'passive' || beh === 'defensive') && alerted && (susOk || np)) {
         const from = susOk ? sus : np, away = Math.atan2(dn.z - from.z, dn.x - from.x);
         if (dn.fleeA == null || dn.timer <= 0) { dn.fleeA = away + (this.rng() - .5) * 1.2; dn.timer = 2 + this.rng() * 2;
@@ -801,11 +962,13 @@ input[type=range]{accent-color:#e8b04a}
       dn.x = nx; dn.z = nz; dn.y = T.h(nx, nz);
     }
     // compact network snapshot
-    snapshot() { return { t: +this.t.toFixed(2), tl: this.timeLimit, d: this.dinos.map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
-      p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have) }; }
+    // thin: leave out live herd animals more than 200 m from every hunter (the server sends them only every few snapshots)
+    snapshot(o) { const pl = o && o.thin ? Object.values(this.players) : null; const far = d => d.herd != null && d.st !== 'dead' && pl.every(p => Math.abs(p.x - d.x) + Math.abs(p.z - d.z) > 260);
+      return { t: +this.t.toFixed(2), tl: isFinite(this.timeLimit) ? this.timeLimit : 0, d: (pl ? this.dinos.filter(d => !far(d)) : this.dinos).map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0) | (d.herd != null ? 8 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
+      p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0) | (p.veh != null ? 8 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have), j: this.jeeps.map(j => [j.id, +j.x.toFixed(2), +j.y.toFixed(2), +j.z.toFixed(2), +j.h.toFixed(3), +j.pitch.toFixed(3), +j.roll.toFixed(3), +j.v.toFixed(1), j.drv == null ? -1 : j.drv, j.pas == null ? -1 : j.pas, Math.round(j.hp)]) }; }
     drainEvents() { const e = this.events; this.events = []; return e; }
   }
-  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
+  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, killCash, JEEP, driveJeep, jeepFree, jeepPose, seatPos, camFloor, settle, rockTop, grad, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PS_SIM = api;
 })(typeof self !== 'undefined' ? self : this);
 
@@ -905,7 +1068,14 @@ input[type=range]{accent-color:#e8b04a}
   function sting(win) { if (!ctx) return; const t = now(); const seq = win ? [62, 66, 69, 74] : [62, 61, 58, 57]; seq.forEach((n, i) => { osc('sawtooth', N(n), t + i * .16, win && i === 3 ? 1.2 : .3, .07, sfx, { lp: 2400, a: .01, s: .6, r: .4 }); osc('triangle', N(n - 12), t + i * .16, .3, .08, sfx, { a: .01, r: .3 }); }); }
   function heartbeat() { if (!ctx) return; const t = now(); osc('sine', 60, t, .08, .3, sfx, { slide: 40, a: .005, s: .2, r: .1 }); osc('sine', 55, t + .2, .08, .22, sfx, { slide: 38, a: .005, s: .2, r: .1 }); }
   function footstep(k, wet) { if (!ctx) return; noise(now(), .07, .045 * (k || 1), sfx, { type: wet ? 'bandpass' : 'lowpass', f: wet ? 900 : 520, r: .06 }); }
-  Object.assign(A, { step: footstep, init, setMode, setVol, shot, boom, rocket, reload, dry, hit, thud, roar, hurt, heal, power, ui, coin, sting, heartbeat, ctx: () => ctx });
+  // jeep engine: two detuned saws through a lowpass; pitch follows speed / throttle. engine(null) switches it off
+  let eng = null;
+  function engine(rpm) { if (!ctx) return; const t = now();
+    if (rpm == null) { if (eng) { eng.g.gain.setTargetAtTime(0, t, .15); const e = eng; setTimeout(() => { try { e.a.stop(); e.b.stop(); } catch (er) {} }, 600); eng = null; } return; }
+    if (!eng) { const a = ctx.createOscillator(), b = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); a.type = 'sawtooth'; b.type = 'square'; b.detune.value = -1200; f.type = 'lowpass'; f.Q.value = 2; g.gain.value = 0;
+      a.connect(f); b.connect(f); f.connect(g); g.connect(sfx); a.start(); b.start(); eng = { a, b, f, g }; }
+    const hz = 38 + rpm * 70; eng.a.frequency.setTargetAtTime(hz, t, .08); eng.b.frequency.setTargetAtTime(hz, t, .08); eng.f.frequency.setTargetAtTime(260 + rpm * 900, t, .1); eng.g.gain.setTargetAtTime(.05 + rpm * .07, t, .1); }
+  Object.assign(A, { engine, step: footstep, init, setMode, setVol, shot, boom, rocket, reload, dry, hit, thud, roar, hurt, heal, power, ui, coin, sting, heartbeat, ctx: () => ctx });
   window.PS_AUDIO = A;
 })();
 
@@ -1241,6 +1411,32 @@ input[type=range]{accent-color:#e8b04a}
       P.push({ g: xf(cyl(.05, .05, 5, 5), 3, 2.5, 5), m: 2 }); P.push({ g: xf(box(1.4, .8, .02), 3.7, 4.5, 5), m: 4 }); }
     return mergeG(P); }
   // ---------- hunters (co-op partners / rivals) ----------
+  // ---------- jeep: open-top expedition 4x4, built from primitives (forward = +x, ground at y = 0) ----------
+  function jeepModel() { const g = new THREE.Group(), paint = std('jeepPaint', { color: 0x5a6238, roughness: .72, metalness: .15 }), dark = std('jeepDark', { color: 0x23241e, roughness: .9 }),
+      tire = std('jeepTire', { color: 0x161616, roughness: .95 }), chrome = std('jeepMetal', { color: 0x9a9a92, roughness: .35, metalness: .8 }), seat = std('jeepSeat', { color: 0x5a3a22, roughness: .9 }),
+      glass = new THREE.MeshStandardMaterial({ color: 0xa8c8d8, roughness: .1, metalness: .2, transparent: true, opacity: .28, depthWrite: false }), lamp = new THREE.MeshStandardMaterial({ color: 0xfff4d0, emissive: 0xfff0c0, emissiveIntensity: .6 }), mud = std('jeepMud', { color: 0x5a4632, roughness: 1 });
+    const box = (w, h, d, m, x, y, z, ry, rz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); if (ry) b.rotation.y = ry; if (rz) b.rotation.z = rz; b.castShadow = true; b.receiveShadow = true; g.add(b); return b; };
+    const cyl = (r, l, m, x, y, z, ax, seg) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg || 10), m); c.position.set(x, y, z); if (ax === 'z') c.rotation.x = Math.PI / 2; if (ax === 'x') c.rotation.z = Math.PI / 2; c.castShadow = true; g.add(c); return c; };
+    box(3.7, .5, 1.75, paint, 0, .95, 0); box(3.5, .18, 1.6, mud, 0, .62, 0); // tub + mud-splashed sills
+    box(1.25, .32, 1.62, paint, 1.25, 1.33, 0, 0, -.06); box(.12, .42, 1.5, dark, 1.9, 1.05, 0); // hood + grille
+    for (let i = -3; i <= 3; i++) box(.04, .3, .05, chrome, 1.97, 1.07, i * .18); // grille slats
+    for (const sz of [-.62, .62]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .06, 12), lamp); l.rotation.z = Math.PI / 2; l.position.set(1.97, 1.18, sz); g.add(l); }
+    box(.25, .14, 1.95, dark, 2.0, .72, 0); box(.25, .14, 1.95, dark, -1.9, .72, 0); // bumpers
+    for (const sx of [1.15, -1.15]) for (const sz of [-.93, .93]) { box(.95, .1, .32, paint, sx, 1.08, sz * 1.02); }
+    // windshield frame + glass, tilted back
+    const ws = new THREE.Group(); ws.position.set(.58, 1.2, 0); ws.rotation.z = .28; g.add(ws);
+    for (const sz of [-.8, .8]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.06, .62, .06), paint); p.position.set(0, .31, sz); ws.add(p); } { const t = new THREE.Mesh(new THREE.BoxGeometry(.06, .06, 1.66), paint); t.position.set(0, .62, 0); ws.add(t); const gl = new THREE.Mesh(new THREE.PlaneGeometry(1.58, .56), glass); gl.rotation.y = Math.PI / 2; gl.position.set(0, .31, 0); ws.add(gl); }
+    // roll bar
+    for (const sz of [-.78, .78]) { cyl(.045, .95, chrome, -.75, 1.65, sz); } cyl(.045, 1.6, chrome, -.75, 2.1, 0, 'z');
+    for (const sz of [-.78, .78]) { const t = cyl(.04, 1.05, chrome, -1.2, 1.62, sz); t.rotation.z = .9; }
+    // seats + wheel + spare
+    for (const sz of [-.42, .42]) { box(.55, .14, .5, seat, -.3, 1.25, sz); box(.12, .6, .5, seat, -.58, 1.52, sz, 0, .15); }
+    const sw = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 6, 16), dark); sw.position.set(.18, 1.5, -.42); sw.rotation.y = Math.PI / 2; sw.rotation.x = .5; g.add(sw);
+    cyl(.36, .26, tire, -1.98, 1.15, 0, 'x', 14);
+    const wheels = []; for (const sx of [1.15, -1.15]) for (const sz of [-.86, .86]) { const w = new THREE.Group(); w.position.set(sx, .44, sz); g.add(w);
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(.44, .44, .32, 16), tire); t.rotation.x = Math.PI / 2; t.castShadow = true; w.add(t);
+      const hb = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .34, 8), chrome); hb.rotation.x = Math.PI / 2; w.add(hb); for (let k = 0; k < 4; k++) { const tr = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, .335), tire); tr.position.set(Math.cos(k * 1.57) * .4, Math.sin(k * 1.57) * .4, 0); w.add(tr); } wheels.push(w); }
+    g.userData.wheels = wheels; g.userData.front = wheels.filter(w => w.position.x > 0); return g; }
   function hunterModel(col) { const g = new THREE.Group(), cloth = std('cl' + col, { color: col, roughness: .9 }), pants = std('pants', { color: 0x4a4632, roughness: .95 }), skinM = std('hskin', { color: 0xc89878, roughness: .7 }), dark = std('gun', { color: 0x2a2a2c, roughness: .4, metalness: .6 }), hat = std('hat', { color: 0x6a5030, roughness: .9 });
     const M = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = true; return o; };
     const hips = new THREE.Group(); hips.position.y = .95; g.add(hips); const torso = new THREE.Group(); hips.add(torso);
@@ -1278,7 +1474,7 @@ input[type=range]{accent-color:#e8b04a}
     hand(.0, -.075, .12, .15); hand(-.005, -.06, cls === 'bow' ? -.05 : -.32, -.2);
     const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: PS_TEX.sprite('flash'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false })); flash.position.set(0, .015, muzzleZ - .05); flash.scale.setScalar(cls === 'shotgun' || cls === 'heavy' ? .32 : .22); flash.visible = false; g.add(flash);
     g.userData = { flash, mag, muzzleZ, kick: 0 }; return g; }
-  window.PS_MODELS = { makeDino, animDino, treeGeo, rockGeo, bushGeo, fernGeo, grassGeo, standGeo, hideGeo, landmarkGeo, hunterModel, viewModel, mergeG, xf, tint, std, PART_COL, setQuality: (q) => { QUALITY = q; }, get quality() { return QUALITY; } };
+  window.PS_MODELS = { jeepModel, makeDino, animDino, treeGeo, rockGeo, bushGeo, fernGeo, grassGeo, standGeo, hideGeo, landmarkGeo, hunterModel, viewModel, mergeG, xf, tint, std, PART_COL, setQuality: (q) => { QUALITY = q; }, get quality() { return QUALITY; } };
 })();
 
 </script>
@@ -1289,9 +1485,9 @@ input[type=range]{accent-color:#e8b04a}
   'use strict';
   const M = PS_MODELS, SIM = PS_SIM, D = PS_DATA, TX = PS_TEX;
   const QP = {
-    low: { pr: 1, aa: false, shadow: 0, shR: 0, grassR: 22, grassSp: 1.9, bushR: 60, treeNear: 0, treeFar: 300, fog: .0028, tStep: [8, 16], post: false, dino: 'low', nearChunk: 1 },
-    med: { pr: 1.5, aa: true, shadow: 1024, shR: 45, grassR: 38, grassSp: 1.45, bushR: 90, treeNear: 70, treeFar: 430, fog: .0019, tStep: [4, 8], post: false, dino: 'med', nearChunk: 1 },
-    high: { pr: 2, aa: true, shadow: 2048, shR: 70, grassR: 60, grassSp: 1.1, bushR: 120, treeNear: 110, treeFar: 540, fog: .0016, tStep: [2, 8], post: true, dino: 'high', nearChunk: 2 } };
+    low: { pr: 1, aa: false, shadow: 0, shR: 0, grassR: 22, grassSp: 1.9, bushR: 60, treeNear: 0, treeFar: 300, fog: .0028, tStep: [2, 16], post: false, dino: 'low', nearChunk: 1, herd: .45, herdLod: 60 },
+    med: { pr: 1.5, aa: true, shadow: 1024, shR: 45, grassR: 38, grassSp: 1.45, bushR: 90, treeNear: 70, treeFar: 430, fog: .0019, tStep: [2, 8], post: false, dino: 'med', nearChunk: 1, herd: .75, herdLod: 90 },
+    high: { pr: 2, aa: true, shadow: 2048, shR: 70, grassR: 60, grassSp: 1.1, bushR: 120, treeNear: 110, treeFar: 540, fog: .0016, tStep: [2, 8], post: true, dino: 'high', nearChunk: 2, herd: 1, herdLod: 130 } };
   let renderer, scene, camera, vmScene, vmRoot, vm = null, env = null, sun, hemi, vmSun, flash, skyMat, skyScene, envTex = null, pmrem = null;
   const views = new Map(), others = new Map(); let xrayOn = false, quality = 'med', Q = QP.med;
   const W = { time: 0 }; const U = { time: { value: 0 } };
@@ -1384,7 +1580,7 @@ input[type=range]{accent-color:#e8b04a}
       chunks.push({ cx, cz, x: -T.half + (cx + .5) * CH, z: -T.half + (cz + .5) * CH, far, near: null, nearStep: 0, mid: null, midStep: 0 }); } }
   function updateTerrainLOD(cam) { let made = 0; const [nS, mS] = Q.tStep;
     for (const c of chunks) { const d = Math.max(Math.abs(cam.x - c.x), Math.abs(cam.z - c.z)) / CH; const wantNear = d < .5 + Q.nearChunk * .6, wantMid = !wantNear && d < 3;
-      if (wantNear && (!c.near || c.nearStep !== nS) && made < 2) { if (c.near) { env.remove(c.near); c.near.geometry.dispose(); } c.near = new THREE.Mesh(chunkGeo(W.T, c.cx, c.cz, nS, W.region), terMat); c.near.receiveShadow = true; c.nearStep = nS; env.add(c.near); made++; }
+      if (wantNear && (!c.near || c.nearStep !== nS) && (made < 2 || d < .85)) { if (c.near) { env.remove(c.near); c.near.geometry.dispose(); } c.near = new THREE.Mesh(chunkGeo(W.T, c.cx, c.cz, nS, W.region), terMat); c.near.receiveShadow = true; c.nearStep = nS; env.add(c.near); made++; }
       if (wantMid && (!c.mid || c.midStep !== mS) && made < 3) { if (c.mid) { env.remove(c.mid); c.mid.geometry.dispose(); } c.mid = new THREE.Mesh(chunkGeo(W.T, c.cx, c.cz, mS, W.region), terMat); c.mid.receiveShadow = true; c.midStep = mS; env.add(c.mid); made++; }
       const useNear = wantNear && c.near, useMid = !useNear && (wantMid || wantNear) && c.mid;
       if (c.near) c.near.visible = !!useNear; if (c.mid) c.mid.visible = !!useMid; c.far.visible = !useNear && !useMid;
@@ -1435,7 +1631,7 @@ input[type=range]{accent-color:#e8b04a}
       near.castShadow = true; near.receiveShadow = true; if (!isRock && (+key === 0)) near.customDepthMaterial = lfDepth; far.receiveShadow = false; if (!isRock && (+key === 2 || +key === 4)) near.customDepthMaterial = frDepth;
       [near, far].forEach(m => { m.count = 0; m.frustumCulled = false; env.add(m); });
       trees.kinds.push({ key, near, far, items: trees.list.filter(o => (o.t === 1 ? 'r' : String(o.k)) === key).map(o => { const mt = new THREE.Matrix4(); const sy = o.t === 1 ? o.s * .9 : o.s * (.9 + (o.rot % 1) * .25);
-          mt.compose(new THREE.Vector3(o.x, o.y - (o.t === 1 ? o.s * .3 : .15), o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.t === 1 ? (o.rot % .4) : 0, o.rot, 0)), new THREE.Vector3(o.s, sy, o.s * (o.t === 1 ? .8 + (o.rot % .5) : 1))); return { o, mt }; }) }); }
+          mt.compose(new THREE.Vector3(o.x, o.y - (o.t === 1 ? o.s * .3 : .15), o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.t === 1 ? (o.rot % .06) : 0, o.rot, 0)), o.t === 1 ? new THREE.Vector3(o.r * .76, sy, o.r * .76 * (.8 + (o.rot % .2))) : new THREE.Vector3(o.s, sy, o.s)); return { o, mt }; }) }); }
     // ground cover: grass clumps and ferns / bushes, regenerated around the camera
     const gCol = new THREE.Color(R.id === 'frost' ? 0xb8b8a0 : pal.grass2), dry = R.id === 'ash' || R.id === 'titan' || R.id === 'frost';
     const gM = windMat(new THREE.MeshLambertMaterial({ color: new THREE.Color(pal.grass).lerp(gCol, .35).multiplyScalar(.8), map: TX.grassBlades(0xffffff, dry), alphaTest: .42, side: THREE.DoubleSide, vertexColors: true }), .09, { fade: 1 });
@@ -1498,10 +1694,20 @@ input[type=range]{accent-color:#e8b04a}
     buildProps(T, R); buildTerrain(T, R); env.add(makeWater(T, R)); buildVegetation(T, R); return T; }
   // ---------- dinos ----------
   const SPI = SIM.SP_IDS;
-  function clearDinos() { for (const v of views.values()) scene.remove(v.root); views.clear(); for (const o of others.values()) scene.remove(o); others.clear(); }
+  function clearDinos() { for (const I of herdInst.values()) { scene.remove(I); I.material.dispose(); } herdInst.clear(); for (const v of views.values()) scene.remove(v.root); views.clear(); for (const o of others.values()) scene.remove(o); others.clear(); }
   const markerGeo = new THREE.OctahedronGeometry(.6, 0);
-  function syncDinos(rows, dt, t) { const seen = new Set();
-    for (const r of rows) { const [id, spi, x, y, z, h, st, hp, flags, size, v] = r; seen.add(id); let w = views.get(id);
+  // herd members past herdLod metres are drawn as one instanced, unskinned rest-pose mesh per species (one draw call per herd
+  // species); full skinned models (built lazily) only for the nearby ones, and nothing past the far tree distance
+  const herdInst = new Map(); const _hm = new THREE.Matrix4(), _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _hs = new THREE.Vector3(), _hy = new THREE.Vector3(0, 1, 0);
+  function herdMesh(sp) { let I = herdInst.get(sp); if (I) return I; const m = M.makeDino(sp, 1, 'low'); let sk = null; m.root.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
+    const mat = sk.material.clone(); I = new THREE.InstancedMesh(sk.geometry, mat, 48); I.count = 0; I.frustumCulled = false; I.castShadow = false; I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(I); herdInst.set(sp, I); I.userData.B = m.B; return I; }
+  function syncDinos(rows, dt, t) { const seen = new Set(); for (const I of herdInst.values()) I.count = 0; W.herdStats = { full: 0, inst: 0, culled: 0 };
+    for (const r of rows) { const [id, spi, x, y, z, h, st, hp, flags, size, v] = r;
+      if (flags & 8) { const dx = x - camera.position.x, dz = z - camera.position.z, cd = Math.hypot(dx, dz), lod = Q.herdLod + (views.has(id) ? 15 : 0);
+        if (cd > Q.treeFar || (st === 5 && cd > lod)) { W.herdStats.culled++; continue; }
+        if (cd > lod) { const I = herdMesh(SPI[spi]); if (I.count < 48) { const bob = st === 2 ? Math.abs(Math.sin(t * 9 + id)) * .12 * size : 0; _hq.setFromAxisAngle(_hy, -h); _hv.set(x, y + bob, z); _hs.setScalar(size); _hm.compose(_hv, _hq, _hs); I.setMatrixAt(I.count++, _hm); I.instanceMatrix.needsUpdate = true; W.herdStats.inst++; } continue; }
+        W.herdStats.full++; }
+      seen.add(id); let w = views.get(id);
       if (!w) { const sp = SPI[spi]; const m = M.makeDino(sp, size); m.sp = sp; m.id = id; m.size = size; scene.add(m.root); m.xr.visible = xrayOn; views.set(id, m); w = m; w.st = st;
         if (flags & 3) { const mk = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: flags & 2 ? 0xff3030 : 0xffd040, fog: false, depthTest: false, transparent: true, opacity: .9, toneMapped: false })); mk.renderOrder = 11; mk.position.y = w.B.H * 2.4 + 2; mk.scale.setScalar(Math.max(1, w.B.H * .4)); w.root.add(mk); w.marker = mk; } }
       w.root.position.set(x, y, z); w.root.rotation.y = -h; w.hp = hp; w.flags = flags; w.vel = v;
@@ -1510,13 +1716,22 @@ input[type=range]{accent-color:#e8b04a}
       if (st === 5) { w.deadT = (w.deadT || 0) + dt; const f = Math.min(1, w.deadT / 1.1), e = f * f * (3 - 2 * f); w.root.rotation.x = e * 1.5 * (w.id % 2 ? 1 : -1); w.root.position.y = y + Math.sin(e * Math.PI) * w.B.H * .12 - e * w.B.H * .05;
         if (f < 1) { M.animDino(w, 0, 0, dt, t); w.legs.forEach(L => { L.hip.rotation.z += (.9 - L.hip.rotation.z) * e * .2; }); w.neckIdx.forEach(b => w.bones[b].rotation.z += (-.25 - w.bones[b].rotation.z) * e * .3); if (w.jaw) w.jaw.rotation.z = -.4 * e; }
         if (w.marker) w.marker.visible = false; w.xr.visible = false; w.ghost.visible = false; }
-      else { if (camD < 260 || (W.frameN & 1)) M.animDino(w, st, v, camD < 260 ? dt : dt * 2, t); if (w.marker) { w.marker.rotation.y += dt * 2; w.marker.position.y = w.B.H * 2.4 + 2 + Math.sin(t * 3) * .3; } w.xr.visible = xrayOn; w.ghost.visible = xrayOn; } }
+      else { const ev = (flags & 8) ? (camD < 35 ? 1 : 3) : (camD < 260 ? 1 : 2); if (ev === 1 || ((W.frameN + id) % ev) === 0) M.animDino(w, st, v, dt * ev, t); if (w.marker) { w.marker.rotation.y += dt * 2; w.marker.position.y = w.B.H * 2.4 + 2 + Math.sin(t * 3) * .3; } w.xr.visible = xrayOn; w.ghost.visible = xrayOn; } }
     for (const [id, w] of views) if (!seen.has(id)) { scene.remove(w.root); views.delete(id); } }
+  // ---------- jeeps ----------
+  const jeepViews = new Map();
+  function syncJeeps(rows, dt, steer) { const seen = new Set();
+    for (const r of rows || []) { const [id, x, y, z, h, pitch, roll, v, drv, pas, hp] = r; seen.add(id); let o = jeepViews.get(id); if (!o) { o = M.jeepModel(); scene.add(o); jeepViews.set(id, o); }
+      o.position.set(x, y, z); o.rotation.set(roll, -h, pitch, 'YZX'); o.userData.spin = (o.userData.spin || 0) - v * dt / .44; for (const w of o.userData.wheels) w.rotation.z = o.userData.spin;
+      const sa = (steer && steer.id === id ? steer.st : 0) * .45; for (const w of o.userData.front) w.rotation.y = -sa; o.visible = camera.position.distanceTo(o.position) < Q.treeFar;
+      if (hp <= 0 && !o.userData.wreck) { o.userData.wreck = 1; o.traverse(m => { if (m.isMesh && m.material && m.material.color) { m.material = m.material.clone(); m.material.color.multiplyScalar(.35); } }); } }
+    for (const [id, o] of jeepViews) if (!seen.has(id)) { scene.remove(o); jeepViews.delete(id); } }
+  function clearJeeps() { for (const o of jeepViews.values()) scene.remove(o); jeepViews.clear(); }
   function setXray(on) { xrayOn = on; for (const w of views.values()) { w.xr.visible = on && w.st !== 5; w.ghost.visible = on && w.st !== 5; } }
   function syncPlayers(list, me, dt) { const seen = new Set();
     for (const p of list) { if (p.id === me) continue; seen.add(p.id); let o = others.get(p.id);
       if (!o) { o = M.hunterModel(p.color || 0x3a6a9a); const tag = nameTag(p.name); tag.position.y = 2.3; o.add(tag); scene.add(o); others.set(p.id, o); }
-      const crouch = !!(p.flags & 1), gy = p.stand >= 0 && W.T.stands[p.stand] ? W.T.stands[p.stand].g + 2.95 : p.y - (crouch ? 1.05 : 1.62);
+      const crouch = !!(p.flags & 1) || !!(p.flags & 8), gy = p.stand >= 0 && W.T.stands[p.stand] ? W.T.stands[p.stand].g + 2.95 : p.y - (crouch ? 1.05 : 1.62);
       o.position.set(p.x, gy, p.z); o.rotation.y = -p.yaw; o.visible = !p.down; o.userData.anim(dt || .016, p.mv || 0, crouch, p.pitch); }
     for (const [id, o] of others) if (!seen.has(id)) { scene.remove(o); others.delete(id); } }
   function nameTag(name) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 8, 256, 48); g.fillStyle = '#ffd890'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.fillText(name.slice(0, 14), 128, 43);
@@ -1598,7 +1813,7 @@ input[type=range]{accent-color:#e8b04a}
       mComp.uniforms.t.value = rtMain.texture; mComp.uniforms.b.value = post.a.texture; mComp.uniforms.exposure.value = renderer.toneMappingExposure; fs(mComp, null); }
     else { renderer.setRenderTarget(null); renderer.render(scene, camera); if (vm && vm.visible) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene, W.vmCam); renderer.autoClear = true; } } }
   W.QP = QP; W.quality = () => quality;
-  Object.assign(W, { init, load, syncDinos, syncPlayers, setXray, blood, dust, tracer, boom, projectile, updateFx, muzzle, setViewModel, updateViewModel, setView, setStand, project, render, resize, setQuality, detectQuality, views, clearDinos, burst });
+  Object.assign(W, { init, load, syncJeeps, clearJeeps, syncDinos, syncPlayers, setXray, blood, dust, tracer, boom, projectile, updateFx, muzzle, setViewModel, updateViewModel, setView, setStand, project, render, resize, setQuality, detectQuality, views, clearDinos, burst });
   window.PS_WORLD = W;
 })();
 
@@ -1646,11 +1861,11 @@ input[type=range]{accent-color:#e8b04a}
     const loadout = save.loadout.filter(id => id && save.weapons[id]).map(id => ({ id, lv: save.weapons[id].lv || {}, W: D.wStats(id, save.weapons[id].lv), ammo: 0, reloadT: 0 }));
     loadout.forEach(w => w.ammo = w.W.mag);
     S = { hunt, mode: o.mode || 'solo', save, net: o.net || null, seed, T, me, players, region, loadout, cur: 0, yaw: 0, pitch: -.04, hp: 100, down: false,
-      scoped: false, zoomF: 0, firing: false, nextShot: 0, recoil: 0, adrenT: 0, xrayT: 0, t: 0, paused: false, rows: [], snaps: [], pl: [], goals: hunt.goal.map(() => 0), timeLeft: 0, tl: hunt.time || 180,
+      scoped: false, zoomF: 0, firing: false, nextShot: 0, recoil: 0, adrenT: 0, xrayT: 0, t: 0, paused: false, rows: [], snaps: [], pl: [], goals: hunt.goal.map(() => 0), timeLeft: 0, tl: 0,
       lastAim: 0, onEnd: o.onEnd, ended: false, kills: 0, msgs: [], bossId: null, beatT: 0, shake: 0, stats: { shots: 0 }, joy: { x: 0, y: 0, id: null }, crouch: false, sprint: false, eyeOff: 0, stepT: 0, perf: { n: 0, sum: 0, t0: 0 } };
-    if (!S.net) { S.match = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, players }); S.lp = S.match.players[me]; }
+    if (!S.net) { S.match = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, players, herdScale: (WR.QP[WR.quality()] || {}).herd || .75 }); S.lp = S.match.players[me]; }
     else { // local predicted hunter, moved with the same shared code the server validates with
-      const tmp = new SIM.Match({ hunt: hunt.id, mode: 'coop', seed, players: players.map(p => ({ id: p.id, name: p.name })) }); S.lp = tmp.players[me]; S.mover = { T, players: { [me]: S.lp }, over: false, placeEye: SIM.Match.prototype.placeEye };
+      const tmp = new SIM.Match({ hunt: hunt.id, mode: 'coop', seed, herdScale: 0, players: players.map(p => ({ id: p.id, name: p.name })) }); S.lp = tmp.players[me]; S.mover = { T, players: { [me]: S.lp }, over: false, placeEye: SIM.Match.prototype.placeEye };
       S.mover.movePlayer = SIM.Match.prototype.movePlayer; }
     S.yaw = S.lp.yaw + Math.PI; // face out of camp
     G.active = true; G.S = S; buildHud(); selectWeapon(0); AU.setMode('hunt', hunt.region); AU.boss = hunt.t === 'boss'; AU.tension = 0;
@@ -1658,7 +1873,7 @@ input[type=range]{accent-color:#e8b04a}
     last = performance.now(); if (!raf) raf = requestAnimationFrame(frame);
   }
   const isTouch = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  function stop() { G.active = false; S = null; G.S = null; WR.clearDinos(); WR.setXray(false); $('#hud').innerHTML = ''; $('#hud').classList.add('hidden'); $('#scope').classList.add('hidden'); document.body.classList.remove('xray', 'adren', 'scoped'); }
+  function stop() { try { AU.engine(null); } catch (e) {} WR.clearJeeps && WR.clearJeeps(); G.active = false; S = null; G.S = null; WR.clearDinos(); WR.setXray(false); $('#hud').innerHTML = ''; $('#hud').classList.add('hidden'); $('#scope').classList.add('hidden'); document.body.classList.remove('xray', 'adren', 'scoped'); }
   // ---------- HUD ----------
   function buildHud() {
     const h = $('#hud'); h.classList.remove('hidden');
@@ -1674,7 +1889,8 @@ input[type=range]{accent-color:#e8b04a}
       <button class="ibtn item" data-act="adren"><b>⚡</b><span id="cAdr">${it.adren}</span></button>
       <button class="ibtn item" data-act="xray"><b>◉</b><span id="cXr">${it.xray}</span></button>
     </div>
-    <div class="hud-move"><button id="bClimb" class="ibtn wide hidden" data-act="climb">Climb</button><div class="mrow"><button id="bCrouch" class="ibtn" data-act="crouch" aria-label="Crouch">⤓</button><button id="bSprint" class="ibtn" data-act="sprint" aria-label="Sprint">»</button></div><div class="sta"><i id="staFill"></i></div></div>
+    <div id="drive" class="drive hidden"><button id="bBrake" class="pedal brake">BRAKE<small>reverse</small></button><button id="bGas" class="pedal gas">GAS</button></div>
+    <div class="hud-move"><button id="bJeep" class="ibtn wide hidden" data-act="jeep">Enter jeep</button><button id="bSeat" class="ibtn wide hidden" data-act="seat">Swap seat</button><button id="bClimb" class="ibtn wide hidden" data-act="climb">Climb</button><div class="mrow"><button id="bCrouch" class="ibtn" data-act="crouch" aria-label="Crouch">⤓</button><button id="bSprint" class="ibtn" data-act="sprint" aria-label="Sprint">»</button></div><div class="sta"><i id="staFill"></i></div></div>
     <div class="hud-right">
       <div id="zoomWrap" class="zoomwrap hidden"><input id="zoom" type="range" min="0" max="100" value="60" orient="vertical"><span id="zoomTxt">4x</span></div>
       <button class="ibtn wpn" data-act="switch"><span id="wName">Rifle</span><small id="wAmmo">5/5</small></button>
@@ -1688,6 +1904,7 @@ input[type=range]{accent-color:#e8b04a}
     h.querySelectorAll('[data-act]').forEach(b => { if (b.dataset.act === 'fire') return; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); act(b.dataset.act); }); });
     const z = $('#zoom'); z.addEventListener('input', () => { S.zoomF = +z.value / 100; }); z.addEventListener('pointerdown', e => e.stopPropagation());
     setupTouch(); updObj();
+    for (const [id, k] of [['bGas', 'gas'], ['bBrake', 'brake']]) { const b = $('#' + id); const on = (v) => (e) => { e.preventDefault(); e.stopPropagation(); S[k] = v; b.classList.toggle('on', v); }; b.addEventListener('pointerdown', on(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, on(false)); }
   }
   function act(a) { if (!S) return; AU.init();
     if (a === 'fullscreen') { G.toggleFullscreen && G.toggleFullscreen(); return; }
@@ -1701,6 +1918,8 @@ input[type=range]{accent-color:#e8b04a}
     else if (a === 'crouch') { S.crouch = !S.crouch; if (S.crouch) S.sprint = false; AU.ui(); }
     else if (a === 'sprint') { S.sprint = !S.sprint; S.sprintMoved = false; if (S.sprint) { S.crouch = false; S.scoped = false; updScope(); } AU.ui(); }
     else if (a === 'climb') climb();
+    else if (a === 'jeep') { if (S.match) { if (S.match.useJeep(S.me)) AU.ui(); } else { S.net.send({ t: 'jeep' }); AU.ui(); } }
+    else if (a === 'seat') { if (S.match) S.match.swapSeat(S.me); else S.net.send({ t: 'jeep', a: 'seat' }); AU.ui(); }
     else if (a === 'medkit' || a === 'adren' || a === 'xray') useItem(a);
   }
   function climb() { if (S.match) { if (S.match.climb(S.me)) AU.ui(); } else { S.net.send({ t: 'climb' }); AU.ui(); } }
@@ -1735,7 +1954,7 @@ input[type=range]{accent-color:#e8b04a}
   const keys = {};
   window.addEventListener('keydown', e => { if (!S || e.repeat) return; keys[e.code] = 1; const k = e.code;
     if (k === 'Space' || k === 'KeyF') { S.firing = true; S.fireEdge = true; S.fireEdgeT = S.t; tryFire(); } else if (k === 'KeyZ') act('scope'); else if (k === 'KeyR') act('reload'); else if (k === 'KeyQ') act('switch');
-    else if (k === 'KeyE') act('climb'); else if (k === 'KeyC' || k === 'ControlLeft') act('crouch'); else if (k === 'ShiftLeft' || k === 'ShiftRight') { S.sprint = true; S.crouch = false; }
+    else if (k === 'KeyE') act('climb'); else if (k === 'KeyG') act('jeep'); else if (k === 'KeyH') act('seat'); else if (k === 'KeyC' || k === 'ControlLeft') act('crouch'); else if (k === 'ShiftLeft' || k === 'ShiftRight') { S.sprint = true; S.crouch = false; }
     else if (k === 'Digit1') act('medkit'); else if (k === 'Digit2') act('adren'); else if (k === 'Digit3') act('xray'); else if (k === 'Escape') act('pause'); else if (k === 'ArrowLeft') S.yaw -= .1; else if (k === 'ArrowRight') S.yaw += .1; });
   window.addEventListener('keyup', e => { keys[e.code] = 0; if (!S) return; if (e.code === 'Space' || e.code === 'KeyF') S.firing = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') S.sprint = false; });
   window.addEventListener('wheel', e => { if (!S || !S.scoped) return; S.zoomF = Math.max(0, Math.min(1, S.zoomF - e.deltaY * .001)); $('#zoom').value = S.zoomF * 100; }, { passive: true });
@@ -1749,7 +1968,7 @@ input[type=range]{accent-color:#e8b04a}
     return [a * (Math.sin(t * .9) + .5 * Math.sin(t * 2.3 + 1)), a * .8 * (Math.cos(t * .7) + .4 * Math.sin(t * 1.9))]; }
   function aimDir() { const sw = swayOff(), y = S.yaw + sw[0], p = S.pitch + sw[1] + S.recoil, cp = Math.cos(p); return [cp * Math.cos(y), Math.sin(p), cp * Math.sin(y)]; }
   const eye = () => [S.lp.x, S.lp.y, S.lp.z];
-  function tryFire() { const w = S.loadout[S.cur], W = w.W; if (S.down || S.ended) return;
+  function tryFire() { if (S && S.myJ && S.seat === 0) return; const w = S.loadout[S.cur], W = w.W; if (S.down || S.ended) return;
     if (w.reloadT > 0) return; if (S.t < S.nextShot) return;
     if (w.ammo <= 0) { AU.dry(); reload(); return; }
     if (!W.auto && !S.fireEdge) return; S.fireEdge = false; if (S.sprint) { S.sprint = false; S.nextShot = S.t + .2; return; }
@@ -1761,7 +1980,11 @@ input[type=range]{accent-color:#e8b04a}
     else SIM.spreadDirs(d, Math.min(W.pel || 1, 4), W.spr || 0, seed).forEach(dd => { const len = Math.min(600, SIM.rayTerrain(S.T, o, dd, 600), SIM.rayObs(S.T, o, dd, 600)); WR.tracer(o, dd, len); });
     if (w.ammo <= 0) setTimeout(() => S && S.loadout[S.cur] === w && reload(), 250); updAmmo(); }
   function sendMove(force) { if (!S || !S.net) return; if (!force && S.t - S.lastAim < .066) return; S.lastAim = S.t; const lp = S.lp;
-    S.net.send({ t: 'mv', x: +lp.x.toFixed(2), z: +lp.z.toFixed(2), c: S.crouch ? 1 : 0, r: lp.sprint ? 1 : 0, y: +S.yaw.toFixed(3), p: +S.pitch.toFixed(3) }); }
+    S.net.send({ t: 'mv', x: +lp.x.toFixed(2), z: +lp.z.toFixed(2), c: S.crouch ? 1 : 0, r: lp.sprint ? 1 : 0, y: +S.yaw.toFixed(3), p: +S.pitch.toFixed(3) });
+    if (S.myJ && S.seat === 0 && S.drvIn) S.net.send({ t: 'drv', th: S.drvIn.th, st: +S.drvIn.st.toFixed(2), b: S.drvIn.b }); }
+  // the jeep I'm in (row from the snapshot) and its driver input
+  function jeepInput() { let st = S.joy.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), th = (S.gas || keys.KeyW ? 1 : 0) - (S.brake || keys.KeyS ? 1 : 0); if (!th && Math.abs(S.joy.y) > .35) th = -Math.sign(S.joy.y);
+    if (G.botDrive) ({ th, st } = G.botDrive); return { th, st: Math.max(-1, Math.min(1, st)), b: 0 }; }
   function curFov() { const b = WR.baseFov(); return S && S.scoped ? b / zoomX() : b * (S && S.lp && S.lp.sprint ? 1.06 : 1); }
   // ---------- events ----------
   function onEvent(e) { if (!S) return; const me = S.me, lp = S.lp;
@@ -1770,14 +1993,20 @@ input[type=range]{accent-color:#e8b04a}
       case 'shot': if (e.p !== me) { const W = D.WEAPONS[e.w]; if (!W) break; AU.shot(W.cls, dist(e.o) + 30); if (W.spd) SIM.spreadDirs(e.d, W.pel || 1, W.spr || 0, e.s).forEach(dd => WR.projectile(e.o, dd, Object.assign({}, W))); else WR.tracer(e.o, e.d, 250, 0xa0d0ff); } break;
       case 'hit': { if (e.pt) { if (e.part === 'armor') WR.burst(e.pt, 10, 0xffffaa, 5, .3, 5, .08); else WR.blood(e.pt, e.part === 'head' || e.part === 'heart', e.p === me ? aimDir() : null); }
         if (e.p === me) { const weak = e.part === 'head' || e.part === 'heart'; AU.hit(weak); hitMarker(weak); if (e.pt) dmgNum(e.pt, e.dmg, e.part); } break; }
-      case 'kill': { const S2 = D.SPECIES[e.sp]; if (e.p === me) { S.kills++; const tag = e.boss ? 'BOSS DOWN!' : (e.part === 'head' ? 'HEAD SHOT!' : (e.part === 'heart' ? 'HEART SHOT!' : 'KILL')); msg(`${tag}  +$${e.cash}`, e.weak || e.boss ? 'gold' : 'good'); AU.coin(); }
-        else feed(`${pname(e.p)} took a ${S2.name}${e.weak ? ' (clean)' : ''}`); if (e.trophy) feed(`Trophy ${S2.name} ${e.kg.toLocaleString()} kg!`); break; }
+      case 'kill': { const S2 = D.SPECIES[e.sp]; if (e.p === me) { S.kills++; const tag = e.boss ? 'BOSS DOWN!' : (e.part === 'head' ? 'HEAD SHOT!' : (e.part === 'heart' ? 'HEART SHOT!' : 'KILL')); msg(`${tag}  +$${e.cash}`, e.weak || e.boss ? 'gold' : 'good'); cashPop(e.cash, e.weak); AU.coin(); }
+        else if (e.p == null) feed(`A predator brought down a ${S2.name}`); else feed(`${pname(e.p)} took a ${S2.name}${e.weak ? ' (clean)' : ''}`); if (e.trophy) feed(`Trophy ${S2.name} ${e.kg.toLocaleString()} kg!`); break; }
       case 'imp': WR.dust(e.pt); break;
       case 'boom': WR.boom(e.pt, e.r); AU.boom(dist(e.pt)); break;
       case 'hurt': if (e.p === me) { S.hp = e.hp; AU.hurt(); S.shake = .4; const f = $('#hurtFx'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); } break;
       case 'heal': if (e.p === me) S.hp = e.hp; break;
       case 'down': if (e.p === me) { S.down = true; S.hp = 0; S.scoped = false; updScope(); if (S.mode !== 'solo') msg(`You are down! Back in ${Math.round(e.t)}s`, 'warn'); } else feed(`${pname(e.p)} is down!`); break;
       case 'up': if (e.p === me) { S.down = false; S.hp = e.hp; msg('Back in the fight', 'good'); } break;
+      case 'jeep': if (e.p === me) { if (e.a === 'exit') { if (S.net) { lp.x = e.x; lp.z = e.z; lp.stand = -1; S.mover.placeEye(lp); } S.eyeY = null; msg('Out of the jeep', 'sub'); }
+          else if (e.a === 'enter') msg(e.seat === 0 ? (isTouch() ? 'Driving — stick steers, GAS / BRAKE pedals' : 'Driving — W/S gas & brake, A/D steer, G to get out') : 'Gunner seat — shoot while your partner drives', 'sub'); else msg(e.seat === 0 ? 'Driver seat' : 'Gunner seat', 'sub'); } break;
+      case 'jeephit': if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, .9); msg('The jeep is hit! ' + e.hp + ' HP', 'warn'); AU.hurt && AU.hurt(); } break;
+      case 'crash': if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, Math.min(1, e.v / 12)); AU.thud && AU.thud(2); } break;
+      case 'wreck': if (S.myJ && S.myJ[0] === e.j) msg('The jeep is wrecked!', 'warn'); else feed('A jeep was wrecked'); break;
+      case 'stampede': { const sp = D.SPECIES[e.sp]; if (Math.hypot(e.x - lp.x, e.z - lp.z) < 260) feed(`${sp ? sp.name : 'Herd'} herd stampede!`); } break;
       case 'climb': if (e.p === me) { if (S.net) { lp.stand = e.s; if (e.x != null) { lp.x = e.x; lp.z = e.z; } S.mover.placeEye(lp); } if (e.s >= 0) { S.crouch = false; msg('In the stand — small predators can\'t reach you', 'sub'); } } break;
       case 'roar': { const w = WR.views.get(e.id); if (w) { const p = w.root.position, dx = p.x - lp.x, dz = p.z - lp.z; const rel = Math.atan2(dz, dx) - S.yaw; AU.roar(D.SPECIES[w.sp].pitch * (w.flags & 2 ? .8 : 1), Math.hypot(dx, dz) * .6, Math.sin(rel)); w.roarT = 1.4; } if (e.enrage) msg('The boss is ENRAGED!', 'warn'); break; }
       case 'boss': S.bossId = e.id; msg(`${e.name} has appeared!`, 'warn'); break;
@@ -1793,6 +2022,7 @@ input[type=range]{accent-color:#e8b04a}
     msg(result.mode === 'versus' ? 'TIME!' : (result.win ? 'HUNT COMPLETE' : 'HUNT FAILED'), result.win ? 'big' : 'warn');
     setTimeout(() => { stop(); cb && cb(result, null); }, 1800); }
   // ---------- HUD helpers ----------
+  function cashPop(v, weak) { const h = $('#hud'); if (!h) return; const d = document.createElement('div'); d.className = 'cashpop' + (weak ? ' weak' : ''); d.textContent = '+$' + Number(v).toLocaleString(); h.appendChild(d); setTimeout(() => d.remove(), 1500); }
   function msg(t, cls) { if (!t) return; const m = $('#msgs'); if (!m) return; const d = document.createElement('div'); d.className = 'msg ' + (cls || ''); d.textContent = t; m.appendChild(d); setTimeout(() => d.remove(), cls === 'sub' ? 4200 : 2400); while (m.children.length > 4) m.firstChild.remove(); }
   function feed(t) { const f = $('#feed'); if (!f) return; const d = document.createElement('div'); d.textContent = t; f.appendChild(d); setTimeout(() => d.remove(), 5000); while (f.children.length > 4) f.firstChild.remove(); }
   function hitMarker(weak) { const h = $('#hitm'); h.className = 'hitm on' + (weak ? ' weak' : ''); clearTimeout(h._t); h._t = setTimeout(() => h.className = 'hitm', 160); }
@@ -1825,11 +2055,12 @@ input[type=range]{accent-color:#e8b04a}
   function interp() { const sn = S.snaps; if (!sn.length) return { rows: [], pl: [] }; const rt = performance.now() - 110; let a = sn[0], b = sn[sn.length - 1];
     for (let i = sn.length - 1; i > 0; i--) if (sn[i - 1].at <= rt) { a = sn[i - 1]; b = sn[i]; break; }
     const pmap = (p) => ({ id: p[0], yaw: p[1], pitch: p[2], stand: p[3], hp: p[4], score: p[5], down: p[6], x: p[8], y: p[9], z: p[10], flags: p[11], mv: p[12] });
-    if (a === b) { S.viewT = b.s.t; return { rows: b.s.d, pl: b.s.p.map(pmap) }; } const f = Math.max(0, Math.min(1.2, (rt - a.at) / Math.max(1, b.at - a.at))); S.viewT = a.s.t + (b.s.t - a.s.t) * f;
+    if (a === b) { S.viewT = b.s.t; return { rows: b.s.d, pl: b.s.p.map(pmap), jr: b.s.j || [] }; } const f = Math.max(0, Math.min(1.2, (rt - a.at) / Math.max(1, b.at - a.at))); S.viewT = a.s.t + (b.s.t - a.s.t) * f;
     const am = new Map(a.s.d.map(r => [r[0], r])), apm = new Map(a.s.p.map(p => [p[0], p]));
     const rows = b.s.d.map(r => { const p = am.get(r[0]); if (!p) return r; const o = r.slice(); o[2] = p[2] + (r[2] - p[2]) * f; o[3] = p[3] + (r[3] - p[3]) * f; o[4] = p[4] + (r[4] - p[4]) * f; o[5] = lerpA(p[5], r[5], f); return o; });
     const pl = b.s.p.map(q => { const o = pmap(q), p = apm.get(q[0]); if (p && Math.hypot(q[8] - p[8], q[10] - p[10]) < 10) { o.x = p[8] + (q[8] - p[8]) * f; o.y = p[9] + (q[9] - p[9]) * f; o.z = p[10] + (q[10] - p[10]) * f; o.yaw = lerpA(p[1], q[1], f); } return o; });
-    return { rows, pl }; }
+    const ajm = new Map((a.s.j || []).map(r => [r[0], r])); const jr = (b.s.j || []).map(r => { const p = ajm.get(r[0]); if (!p) return r; const o = r.slice(); for (const k of [1, 2, 3, 5, 6]) o[k] = p[k] + (r[k] - p[k]) * f; o[4] = lerpA(p[4], r[4], f); return o; });
+    return { rows, pl, jr }; }
   // ---------- main loop ----------
   let last = 0, raf = 0;
   function frame(now) { raf = requestAnimationFrame(frame); const raw = Math.max(0, (now - last) / 1000), rdt = Math.min(.05, raw); last = now;
@@ -1848,14 +2079,23 @@ input[type=range]{accent-color:#e8b04a}
     // movement (same shared code offline and as client prediction online)
     const lp = S.lp; const [mx, mz, ml] = S.down || S.ended ? [0, 0, 0] : moveIntent(); if (ml >= .1 && S.sprint) S.sprintMoved = true; if (ml < .1 && S.sprint && S.sprintMoved && !keys.ShiftLeft && !keys.ShiftRight && !G.botMove) { S.sprint = false; S.sprintMoved = false; }
     const fl = { sprint: S.sprint && !S.scoped, crouch: S.crouch }, scopeSlow = S.scoped ? .5 : 1;
-    if (S.match) S.match.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl); else S.mover.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl);
+    if (S.myJ) { S.drvIn = S.seat === 0 && !S.down && !S.ended ? jeepInput() : null; if (S.match && S.drvIn) S.match.drive(S.me, S.drvIn); }
+    else if (S.match) S.match.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl); else S.mover.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl);
     if (lp.sprint === false && S.sprint && lp.sta < 5) S.sprint = false;
     // simulation
     let tl = S.tl, tnow = 0;
-    if (S.match) { S.match.setAim(S.me, { yaw: S.yaw, pitch: S.pitch }); S.match.step(dt); const ev = S.match.drainEvents(); ev.forEach(onEvent); if (!S) return; const sn = S.match.snapshot(); S.rows = sn.d;
+    if (S.match) { S.match.setAim(S.me, { yaw: S.yaw, pitch: S.pitch }); S.match.step(dt); const ev = S.match.drainEvents(); ev.forEach(onEvent); if (!S) return; const sn = S.match.snapshot(); S.rows = sn.d; S.jr = sn.j || [];
       S.pl = sn.p.map(pp => ({ id: pp[0], yaw: pp[1], pitch: pp[2], stand: pp[3], hp: pp[4], score: pp[5], down: pp[6], x: pp[8], y: pp[9], z: pp[10], flags: pp[11], mv: pp[12] })); tl = sn.tl; tnow = sn.t; S.hp = lp.hp; }
-    else { sendMove(); const ip = interp(); S.rows = ip.rows; S.pl = ip.pl; const ls = S.snaps[S.snaps.length - 1]; if (ls) { tl = ls.s.tl; tnow = ls.s.t + (performance.now() - ls.at) / 1000; if (ls.s.g) { if (ls.s.g.join() !== S.goals.join()) { S.goals = ls.s.g; updObj(); } } const mine = ls.s.p.find(p => p[0] === S.me); if (mine) { S.hp = mine[4]; } } }
+    else { sendMove(); const ip = interp(); S.rows = ip.rows; S.pl = ip.pl; S.jr = ip.jr || [];
+      { const now = performance.now(), ids = new Set(); S.herdKeep = S.herdKeep || new Map(); // far herd animals arrive only in every 4th snapshot: hold their last row
+        for (const r of S.rows) { ids.add(r[0]); if (r[8] & 8) S.herdKeep.set(r[0], [r, now]); } for (const [id, [r, at]] of S.herdKeep) { if (ids.has(id)) continue; if (now - at > 2600) S.herdKeep.delete(id); else S.rows.push(r); } } const ls = S.snaps[S.snaps.length - 1]; if (ls) { tl = ls.s.tl; tnow = ls.s.t + (performance.now() - ls.at) / 1000; if (ls.s.g) { if (ls.s.g.join() !== S.goals.join()) { S.goals = ls.s.g; updObj(); } } const mine = ls.s.p.find(p => p[0] === S.me); if (mine) { S.hp = mine[4]; } } }
     if (!S) return;
+    { const J = (S.jr || []).find(r => r[8] === S.me || r[9] === S.me) || null; const was = S.myJ; S.myJ = J; S.seat = J ? (J[8] === S.me ? 0 : 1) : null;
+      if (J) { const jo = { x: J[1], z: J[3], h: J[4] }; if (!was || was[0] !== J[0]) { S.yaw = J[4]; S.jh = J[4]; S.scoped = false; S.crouch = false; S.sprint = false; updScope(); } S.yaw += SIM.angDiff(J[4], S.jh); S.jh = J[4];
+        if (S.net) { const [x, z] = SIM.seatPos(jo, S.seat); lp.x = x; lp.z = z; lp.y = Math.max(J[2] + SIM.JEEP.seatY, SIM.camFloor(S.T, x, z)); lp.mv = Math.abs(J[7]); lp.stand = -1; } }
+      document.body.classList.toggle('driving', !!J && S.seat === 0); $('#drive').classList.toggle('hidden', !(J && S.seat === 0)); if (!J) { S.gas = S.brake = false; } }
+    if (S.myJ) AU.engine(Math.min(1, Math.abs(S.myJ[7]) / SIM.JEEP.maxV * .8 + (S.drvIn && S.drvIn.th ? .2 : 0))); else if (S.engOn) AU.engine(null); S.engOn = !!S.myJ;
+    WR.syncJeeps(S.jr, dt, S.myJ && S.seat === 0 && S.drvIn ? { id: S.myJ[0], st: S.drvIn.st } : null);
     WR.syncDinos(S.rows, dt, S.t); if (S.mode !== 'solo') WR.syncPlayers(S.pl.map(p => Object.assign({ name: pname(p.id), color: PCOL[S.players.findIndex(q => q.id === p.id) % 4] }, p)), S.me, rdt);
     // tension music + footsteps
     let ten = 0; for (const r of S.rows) { if (r[6] === 3 || r[6] === 4 || r[6] === 7) ten = Math.max(ten, r[8] & 2 ? 1 : .8); if (r[8] & 2 && r[6] !== 5) ten = Math.max(ten, .6); if (r[6] === 9) ten = Math.max(ten, .45); } AU.tension += (ten - AU.tension) * Math.min(1, rdt * .8);
@@ -1864,15 +2104,20 @@ input[type=range]{accent-color:#e8b04a}
     // camera
     const sw = swayOff(); let shx = 0, shy = 0; if (S.shake > 0) { S.shake -= rdt; shx = (Math.random() - .5) * S.shake * .04; shy = (Math.random() - .5) * S.shake * .04; }
     const bob = lp.mv > .3 && !S.scoped ? Math.sin(S.t * (lp.sprint ? 13 : 9)) * Math.min(.05, lp.mv * .008) : 0; S.eyeOff += ((S.down ? -1.2 : 0) - S.eyeOff) * Math.min(1, rdt * 6);
-    S.eyeY = S.eyeY == null ? lp.y : S.eyeY + (lp.y - S.eyeY) * Math.min(1, rdt * 12);
-    WR.setView({ x: lp.x, y: S.eyeY + S.eyeOff + bob, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov());
+    S.eyeY = S.eyeY == null || lp.y > S.eyeY ? lp.y : S.eyeY + (lp.y - S.eyeY) * Math.min(1, rdt * 12); // rise at once, ease only when dropping
+    const camY = lp.stand >= 0 ? S.eyeY + S.eyeOff + bob : Math.max(S.eyeY + S.eyeOff + bob, SIM.camFloor(S.T, lp.x, lp.z)); // never inside / under the ground or water
+    WR.setView({ x: lp.x, y: camY, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov());
     const w = S.loadout[S.cur]; WR.updateViewModel(rdt, S.t, !(S.scoped && w.W.zoom >= 2.2) && !S.down, w.reloadT > 0 ? 1 - w.reloadT / (w.relTot || 1) : 0, { speed: lp.mv, sprint: lp.sprint, crouch: lp.crouch }, S.scoped && w.W.zoom < 2.2); WR.updateFx(dt); WR.render();
     // HUD
-    const left = Math.max(0, tl - tnow); S.timeLeft = left; const tEl = $('#hTimer'); tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', left < 20);
+    const left = tl > 0 ? Math.max(0, tl - tnow) : 0; S.timeLeft = left; const tEl = $('#hTimer'); tEl.classList.toggle('hidden', !(tl > 0)); // only versus races show a clock
+    if (tl > 0) tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', tl > 0 && left < 20);
     $('#hpFill').style.width = Math.max(0, S.hp) + '%'; $('#hpTxt').textContent = Math.max(0, Math.round(S.hp)); $('#hpFill').className = S.hp < 30 ? 'low' : '';
     $('#staFill').style.width = lp.sta + '%'; $('#bSprint').classList.toggle('on', !!S.sprint); $('#bCrouch').classList.toggle('on', !!S.crouch);
-    S.cbT = (S.cbT || 0) - raw; if (S.cbT <= 0) { S.cbT = .25; const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', !inSt && ns < 0); cb.textContent = inSt ? 'Climb down' : 'Climb stand';
-      $('#hStance').textContent = inSt ? 'IN STAND' : (lp.hide ? 'IN HIDE · concealed' : (S.crouch ? 'CROUCHED · quiet' : (lp.sprint ? 'SPRINTING · loud' : ''))); }
+    S.cbT = (S.cbT || 0) - raw; if (S.cbT <= 0) { S.cbT = .25; const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', (!inSt && ns < 0) || !!S.myJ);
+      { const bj = $('#bJeep'), bs = $('#bSeat'); let near = false; if (!S.myJ && !inSt) for (const r of S.jr || []) if (r[10] > 0 && (r[8] < 0 || r[9] < 0) && Math.hypot(r[1] - lp.x, r[3] - lp.z) < SIM.JEEP.enterR) near = true;
+        bj.classList.toggle('hidden', !S.myJ && !near); bj.textContent = S.myJ ? 'Exit jeep' : 'Enter jeep'; bs.classList.toggle('hidden', !(S.myJ && (S.seat === 0 ? S.myJ[9] < 0 : S.myJ[8] < 0))); bs.textContent = S.seat === 0 ? 'Gunner seat' : 'Drive';
+        if (S.myJ) $('#hStance').textContent = (S.seat === 0 ? 'DRIVING' : 'GUNNER SEAT') + ` · ${Math.round(Math.abs(S.myJ[7]) * 3.6)} km/h · jeep ${Math.max(0, Math.round(S.myJ[10] / SIM.JEEP.hp * 100))}%`; } cb.textContent = inSt ? 'Climb down' : 'Climb stand';
+      if (!S.myJ) $('#hStance').textContent = inSt ? 'IN STAND' : (lp.hide ? 'IN HIDE · concealed' : (S.crouch ? 'CROUCHED · quiet' : (lp.sprint ? 'SPRINTING · loud' : ''))); }
     if (S.hp > 0 && S.hp < 30) { S.beatT -= rdt; if (S.beatT <= 0) { S.beatT = 1; AU.heartbeat(); } }
     const rb = $('#reloadBar'); if (w.reloadT > 0) { rb.classList.remove('hidden'); rb.firstChild.style.width = (100 * (1 - w.reloadT / w.relTot)) + '%'; } else rb.classList.add('hidden');
     if (S.scoped) $('#zoomTxt').textContent = zoomX().toFixed(1) + 'x';
@@ -1917,21 +2162,22 @@ input[type=range]{accent-color:#e8b04a}
   // ---------- icons ----------
   const ICON = { sniper: 'M2 13h30l4-2h18v3H36l-3 2h-6l-2 5h-5l1-5H2z M18 9h12v3H18z', assault: 'M4 12h28l3-2h17v3H35l-1 1h-4l-1 7h-5l2-6h-6l-2 4h-4l1-4H4z M12 9h10v2H12z', shotgun: 'M3 12h26l3-1h22v4H30l-4 1h-5l-2 4h-6l2-4H3z', bow: 'M10 2c12 6 12 22 0 28 M10 2v28 M4 16h40 l-4-2 v4z', heavy: 'M2 10h44v6H2z M20 16h6v6h-6z M46 9h6v8h-6z M10 7h8v3h-8z' };
   const wIcon = (cls) => `<svg viewBox="0 0 56 32" class="wicon"><path d="${ICON[cls]}" fill="currentColor" stroke="currentColor" stroke-width="${cls === 'bow' ? 2 : 0}" fill-opacity="${cls === 'bow' ? 0 : 1}"/></svg>`;
-  const TYPE_IC = { kill: '🎯', trophy: '🏆', timed: '⏱', survival: '🛡', boss: '💀' };
+  const TYPE_IC = { kill: '🎯', trophy: '🏆', cull: '🦴', survival: '🛡', boss: '💀' };
   // ---------- title ----------
   RENDER.title = () => { menuScene(bestRegion()); dailyCheck(); };
   function bestRegion() { let r = 0; D.REGIONS.forEach((R, i) => { if (regionOpen(i)) r = i; }); return r; }
   function dailyCheck() { const d = new Date().toDateString(); if (save.daily === d) return; save.daily = d; const c = 500 + level() * 250; save.cash += c; save.amber += 3; persist(); topbar(); setTimeout(() => modal(`<h2>Daily Supply Drop</h2><p>Welcome back, ${esc(save.name)}!</p><p class="big">${money(c)} &nbsp; <i class="amb"></i>3</p>`), 400); }
   // ---------- map ----------
   let mapRegion = 0;
-  function regionOpen(i) { if (i === 0) return true; const prevBoss = D.HUNTS.filter(h => h.region === D.REGIONS[i - 1].id && h.t === 'boss')[0]; return level() >= D.REGIONS[i].lvl && !!(save.hunts[prevBoss.id] && save.hunts[prevBoss.id].done); }
-  function huntOpen(h) { const list = D.HUNTS.filter(x => x.region === h.region), i = list.indexOf(h); if (!regionOpen(D.REGIONS.findIndex(r => r.id === h.region))) return false; if (i < 3) return true; if (h.t === 'boss') return list.filter(x => save.hunts[x.id] && save.hunts[x.id].done).length >= 5; return !!(save.hunts[list[i - 1].id] && save.hunts[list[i - 1].id].done); }
+  // every region, its hunts and its boss are open from the start (any save); weapons still unlock through levels
+  function regionOpen(i) { return i >= 0 && i < D.REGIONS.length; }
+  function huntOpen(h) { return !!h; }
   RENDER.map = () => {
     const R = D.REGIONS[mapRegion], open = regionOpen(mapRegion), hs = D.HUNTS.filter(h => h.region === R.id);
     const stars = hs.reduce((a, h) => a + ((save.hunts[h.id] || {}).stars || 0), 0);
     $('#s-map').innerHTML = `<div class="hdr"><button class="back" data-go="title">‹</button><h1>Hunting Grounds</h1></div>
       <div class="tabs">${D.REGIONS.map((r, i) => `<button class="tab ${i === mapRegion ? 'on' : ''} ${regionOpen(i) ? '' : 'lock'}" data-r="${i}">${regionOpen(i) ? '' : '🔒 '}${r.name}</button>`).join('')}</div>
-      <div class="mapwrap"><canvas id="islandMap" width="360" height="360"></canvas><div class="mapinfo"><h2>${R.name}</h2><p>${R.desc}</p><p class="dim">★ ${stars}/${hs.length * 3}</p>${open ? '' : `<p class="warn">Requires level ${R.lvl} and defeating the previous region's boss.</p>`}</div></div>
+      <div class="mapwrap"><canvas id="islandMap" width="360" height="360"></canvas><div class="mapinfo"><h2>${R.name}</h2><p>${R.desc}</p><p class="dim">★ ${stars}/${hs.length * 3} · suggested level ${R.lvl}</p></div></div>
       <div class="hunts">${hs.map((h, i) => { const s = save.hunts[h.id] || {}, ok = huntOpen(h); return `<button class="hunt ${ok ? '' : 'lock'} ${h.t}" data-h="${h.id}"><span class="ti">${ok ? TYPE_IC[h.t] : '🔒'}</span><span class="hn"><b>${i + 1}. ${h.name}</b><small>${h.brief || ''}</small></span><span class="st">${'★'.repeat(s.stars || 0)}${'☆'.repeat(3 - (s.stars || 0))}<small>${money(h.reward.cash)}</small></span></button>`; }).join('')}</div>`;
     $$('#s-map .tab').forEach(b => b.onclick = () => { AU.ui(); mapRegion = +b.dataset.r; RENDER.map(); menuScene(mapRegion); });
     $$('#s-map .hunt').forEach(b => b.onclick = () => { AU.ui(); const h = SIM.huntById(b.dataset.h); if (!huntOpen(h)) { toast(regionOpen(mapRegion) ? 'Complete the previous hunt first' : 'Region locked', 'warn'); return; } brief(h); });
@@ -1947,10 +2193,10 @@ input[type=range]{accent-color:#e8b04a}
   let briefHunt = null;
   function brief(h) { briefHunt = h; show('brief'); }
   RENDER.brief = () => { const h = briefHunt; if (!h) return show('map'); const s = save.hunts[h.id] || {}, R = D.REGIONS.find(r => r.id === h.region);
-    const goals = h.t === 'survival' ? [`Survive ${h.time}s (${h.waves.length} waves)`] : h.goal.map(g => { const sp = g.sp[0] === '*' ? { '*any': 'any dinosaur', '*herb': 'herbivores', '*carn': 'predators' }[g.sp] : D.SPECIES[g.sp].name; return `${g.boss ? 'Defeat ' + h.boss.name + ' (' + sp + ')' : (g.trophy ? 'Trophy: ' : 'Kill ') + (g.boss ? '' : g.n + ' × ' + sp)}${g.req === 'weak' ? ' — head or heart kills' : g.req === 'head' ? ' — headshots' : ''}`; });
+    const goals = h.t === 'survival' ? [`Survive all ${h.waves.length} waves`] : h.goal.map(g => { const sp = g.sp[0] === '*' ? { '*any': 'any dinosaur', '*herb': 'herbivores', '*carn': 'predators' }[g.sp] : D.SPECIES[g.sp].name; return `${g.boss ? 'Defeat ' + h.boss.name + ' (' + sp + ')' : (g.trophy ? 'Trophy: ' : 'Kill ') + (g.boss ? '' : g.n + ' × ' + sp)}${g.req === 'weak' ? ' — head or heart kills' : g.req === 'head' ? ' — headshots' : ''}`; });
     const species = [...new Set(h.spawn.map(s => s[0]).concat(h.boss ? [h.boss.sp] : []).concat(h.waves ? h.waves.map(w => w[0]) : []))];
     $('#s-brief').innerHTML = `<div class="hdr"><button class="back" data-go="map">‹</button><h1>${TYPE_IC[h.t]} ${esc(h.name)}</h1></div>
-     <div class="briefgrid"><div class="card"><p class="dim">${R.name} · ${h.t.toUpperCase()}${h.time && h.t !== 'kill' && h.t !== 'trophy' ? ' · ' + h.time + 's' : ''}</p><p>${esc(h.brief)}</p><h3>Objectives</h3><ul>${goals.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
+     <div class="briefgrid"><div class="card"><p class="dim">${R.name} · ${h.t.toUpperCase()} · no time limit</p><p>${esc(h.brief)}</p><h3>Objectives</h3><ul>${goals.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
       <h3>Wildlife</h3><div class="chips">${species.map(sp => `<span class="chip ${D.HERB[sp] ? 'herb' : 'carn'}">${D.SPECIES[sp].name}</span>`).join('')}</div>
       <h3>Rewards</h3><p>${money(h.reward.cash)} · <i class="amb"></i>${h.reward.amber}${s.done ? '' : ' (×2 first clear)'} · ${h.reward.xp} XP · plus kill bounties</p><p class="dim">Best: ${'★'.repeat(s.stars || 0)}${'☆'.repeat(3 - (s.stars || 0))} — ★ clear · ★ 55%+ accuracy · ★ half your kills clean (head/heart)</p></div>
      <div class="card"><h3>Loadout</h3><div class="slots">${[0, 1, 2].map(i => { const id = save.loadout[i], W = id && D.WEAPONS[id]; return `<button class="slot" data-s="${i}">${W ? wIcon(W.cls) + `<b>${W.name}</b>` : '<b>— empty —</b>'}<small>Slot ${i + 1} · tap to change</small></button>`; }).join('')}</div>
@@ -1993,6 +2239,7 @@ input[type=range]{accent-color:#e8b04a}
       ${res.mode !== 'versus' ? `<div class="stars">${[0, 1, 2].map(i => `<span class="${r && i < r.stars ? 'on' : ''}">★</span>`).join('')}</div>` : ''}
       ${r ? `<div class="rew"><div><b>${money(r.cash)}</b><small>Cash</small></div><div><b><i class="amb"></i>${r.amber}</b><small>Amber</small></div><div><b>${r.xp}</b><small>XP</small></div><div><b>${Math.round(r.acc * 100)}%</b><small>Accuracy</small></div></div>
       ${r.lvUp ? `<p class="gold">LEVEL UP! You are now level ${r.level}</p>` : ''}${r.newT.length ? `<p class="gold">New lodge trophies: ${r.newT.map(s => D.SPECIES[s].name).join(', ')}</p>` : ''}
+      <p class="dim bounty">Kill bounties ${money(r.p.cash)}${r.win || res.mode === 'versus' ? ' · hunt reward ' + money(r.cash - r.p.cash) : ''} · total ${money(r.cash)}</p>
       <div class="kills">${r.p.kills.map(k => `<div><span>${D.SPECIES[k.sp].name}${k.trophy ? ' 🏆' : ''}${k.boss ? ' 💀' : ''}</span><span>${k.kg.toLocaleString()} kg</span><span class="${k.weak ? 'gold' : ''}">${k.part}</span><span>${money(k.cash)}</span></div>`).join('') || '<div class="dim">No kills</div>'}</div>` : ''}
       ${mp ? `<h3>Match</h3><div class="lb">${others.map(([id, p], i) => `<div class="${String(id) === String(me) ? 'me' : ''}"><span>${i + 1}. ${esc(p.name)}</span><span>${p.kills.length} kills</span><span>${p.score} pts</span></div>`).join('')}</div>` : ''}
       ${board ? `<h3>Room leaderboard</h3>${boardHtml(board)}` : ''}
@@ -2122,7 +2369,7 @@ input[type=range]{accent-color:#e8b04a}
   // ---------- menu background scene ----------
   let menuBg = null;
   function menuScene(ri) { if (G.active) return; const R = D.REGIONS[ri], hunt = D.HUNTS.find(h => h.region === R.id); if (menuBg && menuBg.ri === ri) { G.menuFrame = menuFrame; return; }
-    const seed = SIM.strSeed(R.id + ':menu') % 100000; WR.load(seed, ri); const m = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, players: [{ id: 1, name: 'cam' }] });
+    const seed = SIM.strSeed(R.id + ':menu') % 100000; WR.load(seed, ri); const m = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, herdScale: 0, players: [{ id: 1, name: 'cam' }] });
     m.players[1].down = 999; m.dinos.forEach(d => { d.aggro = false; }); // a peaceful valley
     const herd = Object.keys(D.SPECIES).filter(s => D.HUNTS.some(h => h.region === R.id && h.spawn.some(x => x[0] === s)) && D.SPECIES[s].beh !== 'flyer').slice(0, 3);
     herd.forEach(sp => { for (let i = 0; i < 2; i++) m.spawn(sp, { at: (() => { for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, r = 40 + Math.random() * 60, x = Math.cos(a) * r, z = Math.sin(a) * r; if (m.T.h(x, z) > SIM.WATER + 1) return [x, z]; } return [50, 0]; })() }); });

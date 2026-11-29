@@ -29,7 +29,7 @@ function leaveRoom(c) { const r = c.room; if (!r) return; r.players.delete(c.id)
   if (!r.players.size) { rooms.delete(r.code); return; } if (r.host === c.id) r.host = r.players.keys().next().value; broadcastRoom(r); }
 function startMatch(r) {
   const list = [...r.players.values()].slice(0, MAX_PLAYERS); const seed = (Math.random() * 2 ** 31) >>> 0;
-  r.match = new SIM.Match({ hunt: r.hunt, mode: r.mode, seed, players: list.map(p => ({ id: p.id, name: p.name })), timeLimit: r.mode === 'versus' && process.env.PS_VERSUS_TIME ? +process.env.PS_VERSUS_TIME : undefined }); r.tick = 0;
+  r.match = new SIM.Match({ hunt: r.hunt, mode: r.mode, seed, players: list.map(p => ({ id: p.id, name: p.name })), herdScale: +(process.env.PS_HERD_SCALE || .6), timeLimit: r.mode === 'versus' && process.env.PS_VERSUS_TIME ? +process.env.PS_VERSUS_TIME : undefined }); r.tick = 0;
   list.forEach(p => { p.inMatch = true; p.ready = false; p.lastMed = -99; });
   toMatch(r, { t: 'start', hunt: r.hunt, mode: r.mode, seed, players: list.map(p => ({ id: p.id, name: p.name })) }); broadcastRoom(r);
 }
@@ -39,7 +39,7 @@ function endMatch(r) { const res = r.match.result; r.match = null;
   toMatch(r, { t: 'end', result: res, board: r.board }); for (const p of r.players.values()) { p.inMatch = false; } broadcastRoom(r); }
 setInterval(() => { for (const r of rooms.values()) { const m = r.match; if (!m) continue; m.step(TICK / 1000); r.tick++;
     const ev = m.drainEvents().filter(e => e.k !== 'end'); if (ev.length) toMatch(r, { t: 'ev', e: ev });
-    if (r.tick % 2 === 0 || m.over) toMatch(r, { t: 'snap', s: m.snapshot() });
+    if (r.tick % 2 === 0 || m.over) toMatch(r, { t: 'snap', s: m.snapshot({ thin: r.tick % 8 !== 0 && !m.over }) }); // far herd animals every 4th snapshot
     if (m.over) endMatch(r); } }, TICK).unref();
 setInterval(() => wss.clients.forEach(ws => { if (ws.alive === false) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch (e) {} }), 25000).unref();
 wss.on('connection', (ws) => {
@@ -68,6 +68,10 @@ wss.on('connection', (ws) => {
           // server-side validation: speed limit, terrain/obstacle collision and map bounds; correct the client when its claim is rejected
           if (r.match.claimPos(c.id, +m.x, +m.z, { crouch: !!m.c, sprint: !!m.r }, now / 1000)) { const p = r.match.players[c.id]; if (p && (!me.lastFix || now - me.lastFix > 250)) { me.lastFix = now; send(ws, { t: 'pos', x: +p.x.toFixed(2), z: +p.z.toFixed(2), s: p.stand }); } } } break;
       case 'climb': if (r && r.match && me && me.inMatch) r.match.climb(c.id); break;
+      // jeeps: server-authoritative. Entering checks reach and free seats, only the driver's input is accepted (clamped), and the
+      // server runs the same terrain / obstacle physics for the jeep that the client shows
+      case 'jeep': if (r && r.match && me && me.inMatch) { if (m.a === 'seat') r.match.swapSeat(c.id); else r.match.useJeep(c.id, m.a === 'exit' ? 'exit' : m.a === 'enter' ? 'enter' : undefined); } break;
+      case 'drv': if (r && r.match && me && me.inMatch && fin(m.th) && fin(m.st)) r.match.drive(c.id, { th: +m.th, st: +m.st, b: !!m.b }); break;
       case 'shot': if (r && r.match && me && me.inMatch && D.WEAPONS[m.w] && Array.isArray(m.d) && m.d.length === 3 && m.d.every(fin)) {
           const lv = {}; if (m.lv && typeof m.lv === 'object') for (const k of Object.keys(D.UPGRADES)) lv[k] = Math.max(0, Math.min(D.MAX_UP, m.lv[k] | 0));
           r.match.shoot(c.id, { w: m.w, lv, d: m.d, o: Array.isArray(m.o) && m.o.length === 3 && m.o.every(fin) ? m.o : null, s: m.s | 0, vt: fin(m.vt) ? m.vt : 0 }); } break;

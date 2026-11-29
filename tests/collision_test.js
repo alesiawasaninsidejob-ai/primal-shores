@@ -68,6 +68,18 @@ D.REGIONS.forEach((R, ri) => { const hunt = D.HUNTS.find(h => h.region === R.id)
       for (let i = 0; i < 90 && ok; i++) { const gap = i % 17 === 16 ? .5 : 1 / 15; now += gap; const dx = tx - cx, dz = tz - cz, l = Math.hypot(dx, dz) || 1; const stepL = i % 23 === 22 ? 12 : (md.sprint ? 6.2 : md.crouch ? 1.7 : 3.3) * gap * 1.1;
         cx += dx / l * Math.min(l + 3, stepL); cz += dz / l * Math.min(l + 3, stepL); const ox = p.x, oz = p.z; const fix = m.claimPos(1, cx, cz, { sprint: md.sprint, crouch: md.crouch }, now); if (fix) { cx = p.x; cz = p.z; }
         ok = bodyCheck(T, ox, oz, p, Object.assign({ i }, ctx2)) && camCheck(T, clientCam(T, p, st2, 1 / 15), Object.assign({ i, pos: [+p.x.toFixed(2), +p.z.toFixed(2)] }, ctx2)); } } }
+  // ---- jeeps: drive one flat out into every target from 8 directions, forwards and in reverse, with frame spikes
+  if (SIM.driveJeep) { const J = SIM.JEEP; m.jeeps = m.jeeps || [];
+    for (const kind in K) for (const [tx, tz] of K[kind]) for (let a = 0; a < 8; a++) for (const rev of [false, true]) { const ang = a / 8 * 6.283, sx = tx + Math.cos(ang) * 24, sz = tz + Math.sin(ang) * 24;
+      const face = Math.atan2(tz - sz, tx - sx) + (rev ? Math.PI : 0); if (SIM.jeepFree(T, sx, sz, face, sx, sz) !== true) continue;
+      const j = { id: 99, x: sx, z: sz, h: face, v: 0, y: 0, pitch: 0, roll: 0, hp: 1e9, inp: {} }; SIM.jeepPose(T, j); probes++; counts['jeep ' + kind] = (counts['jeep ' + kind] || 0) + 1; const st = {};
+      const ctx = { region: R.id, kind: 'jeep ' + kind, target: [+tx.toFixed(1), +tz.toFixed(1)], from: a, rev, path: 'jeep' }; let ok = true;
+      for (let k = 0, t = 0; t < 9 && ok; k++) { const dt = k % 37 === 36 ? .5 : k % 11 === 10 ? .1 : (k % 3 ? 1 / 60 : 1 / 30); const ox = j.x, oz = j.z;
+        SIM.driveJeep(T, j, { th: rev ? -1 : 1, st: Math.sin(t * .9) * .5 }, dt, null); t += dt; bodyChecks++;
+        if (SIM.jeepFree(T, j.x, j.z, j.h, j.x, j.z) !== true) { fails.push(Object.assign({ why: 'jeep inside a rock / tree / cliff / deep water', t }, ctx)); ok = false; break; }
+        const d = Math.hypot(j.x - ox, j.z - oz), n = Math.ceil(d / .2); for (let i = 1; i < n && ok; i++) { const qx = ox + (j.x - ox) * i / n, qz = oz + (j.z - oz) * i / n;
+          for (const o of T.near(qx, qz) || []) if (Math.hypot(qx - o.x, qz - o.z) < o.r) { fails.push(Object.assign({ why: 'jeep drove through an obstacle', t }, ctx)); ok = false; break; } }
+        if (!ok) break; const [cx, cz] = SIM.seatPos(j, 0); const y = Math.max(j.y + J.seatY, SIM.camFloor(T, cx, cz)); ok = camCheck(T, { x: cx, y, z: cz }, Object.assign({ t }, ctx)); } } }
   console.log(R.id.padEnd(6), JSON.stringify(counts)); });
 console.log(`probes ${probes}, steps ${steps}, camera checks ${checks} (x3 quality levels), body checks ${bodyChecks}, safety snaps ${snaps}, failures ${fails.length}  (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 console.log('closest camera clearance per quality (centre / near-plane ring):', JSON.stringify(Object.fromEntries(Object.entries(worst).map(([q, w]) => [q, [+w.c0.toFixed(3), +w.ring.toFixed(3)]]))));

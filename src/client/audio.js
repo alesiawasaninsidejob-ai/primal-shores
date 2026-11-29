@@ -92,6 +92,13 @@
   function sting(win) { if (!ctx) return; const t = now(); const seq = win ? [62, 66, 69, 74] : [62, 61, 58, 57]; seq.forEach((n, i) => { osc('sawtooth', N(n), t + i * .16, win && i === 3 ? 1.2 : .3, .07, sfx, { lp: 2400, a: .01, s: .6, r: .4 }); osc('triangle', N(n - 12), t + i * .16, .3, .08, sfx, { a: .01, r: .3 }); }); }
   function heartbeat() { if (!ctx) return; const t = now(); osc('sine', 60, t, .08, .3, sfx, { slide: 40, a: .005, s: .2, r: .1 }); osc('sine', 55, t + .2, .08, .22, sfx, { slide: 38, a: .005, s: .2, r: .1 }); }
   function footstep(k, wet) { if (!ctx) return; noise(now(), .07, .045 * (k || 1), sfx, { type: wet ? 'bandpass' : 'lowpass', f: wet ? 900 : 520, r: .06 }); }
-  Object.assign(A, { step: footstep, init, setMode, setVol, shot, boom, rocket, reload, dry, hit, thud, roar, hurt, heal, power, ui, coin, sting, heartbeat, ctx: () => ctx });
+  // jeep engine: two detuned saws through a lowpass; pitch follows speed / throttle. engine(null) switches it off
+  let eng = null;
+  function engine(rpm) { if (!ctx) return; const t = now();
+    if (rpm == null) { if (eng) { eng.g.gain.setTargetAtTime(0, t, .15); const e = eng; setTimeout(() => { try { e.a.stop(); e.b.stop(); } catch (er) {} }, 600); eng = null; } return; }
+    if (!eng) { const a = ctx.createOscillator(), b = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); a.type = 'sawtooth'; b.type = 'square'; b.detune.value = -1200; f.type = 'lowpass'; f.Q.value = 2; g.gain.value = 0;
+      a.connect(f); b.connect(f); f.connect(g); g.connect(sfx); a.start(); b.start(); eng = { a, b, f, g }; }
+    const hz = 38 + rpm * 70; eng.a.frequency.setTargetAtTime(hz, t, .08); eng.b.frequency.setTargetAtTime(hz, t, .08); eng.f.frequency.setTargetAtTime(260 + rpm * 900, t, .1); eng.g.gain.setTargetAtTime(.05 + rpm * .07, t, .1); }
+  Object.assign(A, { engine, step: footstep, init, setMode, setVol, shot, boom, rocket, reload, dry, hit, thud, roar, hurt, heal, power, ui, coin, sting, heartbeat, ctx: () => ctx });
   window.PS_AUDIO = A;
 })();

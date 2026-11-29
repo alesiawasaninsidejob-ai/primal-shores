@@ -233,7 +233,7 @@
   // ---------- menu background scene ----------
   let menuBg = null;
   function menuScene(ri) { if (G.active) return; const R = D.REGIONS[ri], hunt = D.HUNTS.find(h => h.region === R.id); if (menuBg && menuBg.ri === ri) { G.menuFrame = menuFrame; return; }
-    const seed = SIM.strSeed(R.id + ':menu') % 100000; WR.load(seed, ri); const m = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, players: [{ id: 1, name: 'cam' }] });
+    const seed = SIM.strSeed(R.id + ':menu') % 100000; WR.load(seed, ri); const m = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, herdScale: 0, players: [{ id: 1, name: 'cam' }] });
     m.players[1].down = 999; m.dinos.forEach(d => { d.aggro = false; }); // a peaceful valley
     const herd = Object.keys(D.SPECIES).filter(s => D.HUNTS.some(h => h.region === R.id && h.spawn.some(x => x[0] === s)) && D.SPECIES[s].beh !== 'flyer').slice(0, 3);
     herd.forEach(sp => { for (let i = 0; i < 2; i++) m.spawn(sp, { at: (() => { for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, r = 40 + Math.random() * 60, x = Math.cos(a) * r, z = Math.sin(a) * r; if (m.T.h(x, z) > SIM.WATER + 1) return [x, z]; } return [50, 0]; })() }); });

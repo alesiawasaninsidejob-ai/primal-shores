@@ -129,6 +129,38 @@
   function killCash(dn, weak) { const S = SPECIES[dn.sp]; const danger = S.beh === 'aggressive' ? 1.15 : S.beh === 'defensive' ? 1.05 : 1;
     const herd = dn.herd != null && !dn.trophy && !dn.boss ? (S.H < 2 ? .3 : S.H < 3 ? .45 : .6) : 1;
     return Math.max(10, Math.round(S.value * (dn.kg / ((S.kg[0] + S.kg[1]) / 2)) * danger * herd * (weak ? 1.5 : 1) * (dn.trophy ? 2.5 : 1) * (dn.boss ? 3 : 1) / 10) * 10); }
+  // ---------- jeeps ----------
+  // body = two circles (front / rear axle); same terrain rules as hunters: sub-stepped (<= .25 m), climb limit, deep-water
+  // block, obstacles and the map edge. A blocked jeep stops dead (bounces back a little) instead of passing through.
+  const JEEP = { r: 1.05, axle: 1.15, maxV: 17, revV: 5.5, acc: 6.5, brake: 15, drag: .35, roll: 1.2, turn: 1.05, maxSlope: .8, deep: .75, wade: WATER - .3, hp: 220, seatY: 1.45, enterR: 4.6 };
+  function jeepPts(x, z, h) { const c = Math.cos(h) * JEEP.axle, s = Math.sin(h) * JEEP.axle; return [[x + c, z + s], [x - c, z - s]]; }
+  function jeepFree(T, x, z, h, ox, oz, dinos) { // can the jeep body sit at (x,z,h) having come from (ox,oz)?
+    if (Math.hypot(x, z) > PLAY_R - 2) return false; const pts = jeepPts(x, z, h), o0 = jeepPts(ox, oz, h);
+    for (let i = 0; i < 2; i++) { const [px, pz] = pts[i], g = T.h(px, pz); if (g < WATER - JEEP.deep) return false;
+      const [qx, qz] = o0[i], dl = Math.hypot(px - qx, pz - qz), dh = g - T.h(qx, qz); if (dl > 1e-4 && dh > 0 && dh / dl > JEEP.maxSlope * 1.6 && T.slope(px, pz) > JEEP.maxSlope) return false;
+      for (const o of T.near(px, pz) || []) if (Math.hypot(px - o.x, pz - o.z) < o.r + JEEP.r) return false; }
+    for (const o of T.near(x, z) || []) if (Math.hypot(x - o.x, z - o.z) < o.r + JEEP.r) return false; // middle of the body too
+    const hf = T.h(pts[0][0], pts[0][1]), hb = T.h(pts[1][0], pts[1][1]); if (Math.abs(hf - hb) / (2 * JEEP.axle) > 1.15) return false; // would stand on its nose / tail on a cliff
+    if (dinos) for (const d of dinos) { if (d.st === 'dead' || d.alt > 2) continue; const br = Math.min(1.6, Math.max(.45, body(d.sp, d.size).H * .32)); if (Math.abs(d.x - x) + Math.abs(d.z - z) > 12) continue; for (const [px, pz] of pts) if (Math.hypot(px - d.x, pz - d.z) < br + JEEP.r * .8) return 'dino'; }
+    return true; }
+  function jeepPose(T, j) { const [f, b] = jeepPts(j.x, j.z, j.h), hf = T.h(f[0], f[1]), hb = T.h(b[0], b[1]); const sx = -Math.sin(j.h) * .9, sz = Math.cos(j.h) * .9, hl = T.h(j.x + sx, j.z + sz), hr = T.h(j.x - sx, j.z - sz);
+    j.y = Math.max((hf + hb) / 2, Math.min(hf, hb) + .1, WATER - JEEP.deep); j.pitch = Math.atan2(hf - hb, 2 * JEEP.axle); j.roll = Math.atan2(hl - hr, 1.8); }
+  // advance a jeep one tick from its driver's input; returns impact speed if it hit something
+  function driveJeep(T, j, inp, dt, dinos) { inp = inp || {}; const th = Math.max(-1, Math.min(1, +inp.th || 0)), st = Math.max(-1, Math.min(1, +inp.st || 0)), br = !!inp.b;
+    const wade = T.h(j.x, j.z) < JEEP.wade, top = JEEP.maxV * (wade ? .45 : 1), slope = (T.h(...jeepPts(j.x, j.z, j.h)[0]) - T.h(...jeepPts(j.x, j.z, j.h)[1])) / (2 * JEEP.axle);
+    if (br) j.v -= Math.sign(j.v) * Math.min(Math.abs(j.v), JEEP.brake * dt);
+    else if (th > 0) j.v += (j.v < 0 ? JEEP.brake : JEEP.acc) * th * dt; else if (th < 0) j.v += (j.v > 0 ? -JEEP.brake : -JEEP.acc * .7) * -th * dt;
+    else j.v -= Math.sign(j.v) * Math.min(Math.abs(j.v), JEEP.roll * dt);
+    j.v -= j.v * JEEP.drag * dt * (wade ? 4 : 1) + slope * 4.5 * dt; j.v = Math.max(-JEEP.revV, Math.min(top, j.v)); if (Math.abs(j.v) < .02 && !th) j.v = 0;
+    { const nh = j.h + st * JEEP.turn * Math.max(-1, Math.min(1, j.v / 4)) * Math.min(dt, .1) * Math.max(1, dt / .1) * (1 - Math.min(.45, Math.abs(j.v) / 40)); if (jeepFree(T, j.x, j.z, nh, j.x, j.z) === true) j.h = nh; } // never swing the body into a rock / wall
+    const L = j.v * dt, n = Math.max(1, Math.ceil(Math.abs(L) / .25)); let hit = 0;
+    for (let k = 0; k < n; k++) { const nx = j.x + Math.cos(j.h) * L / n, nz = j.z + Math.sin(j.h) * L / n, ok = jeepFree(T, nx, nz, j.h, j.x, j.z, dinos);
+      if (ok === true) { j.x = nx; j.z = nz; } else { hit = Math.abs(j.v); j.v = ok === 'dino' ? j.v * .25 : -j.v * .2; if (ok !== true) j.hitDino = ok === 'dino'; break; } }
+    if (jeepFree(T, j.x, j.z, j.h, j.x, j.z) !== true) jeepUnstick(T, j);
+    jeepPose(T, j); return hit; }
+  function jeepUnstick(T, j) { // safety net: a jeep that somehow overlaps a rock / cliff / deep water is moved to the nearest free spot
+    for (let r = .5; r < 12; r += .5) for (let a = 0; a < 16; a++) { const x = j.x + Math.cos(a * .3927) * r, z = j.z + Math.sin(a * .3927) * r; if (jeepFree(T, x, z, j.h, x, z) === true) { j.x = x; j.z = z; j.v = 0; return true; } } return false; }
+  function seatPos(j, seat) { const c = Math.cos(j.h), s = Math.sin(j.h), f = -.25, side = seat ? .48 : -.48; return [j.x + c * f - s * side, j.z + s * f + c * side]; }
   const PL_MOVE = { edge: 1 }; // hunters also test the leading edge of their body
   function grad(T, x, z) { const e = .5, gx = (T.h(x + e, z) - T.h(x - e, z)) / (2 * e), gz = (T.h(x, z + e) - T.h(x, z - e)) / (2 * e); return [gx, gz, Math.hypot(gx, gz)]; }
   // lowest the camera may ever be: clear of the terrain around the lens (near-plane radius) and above the water surface
@@ -249,6 +281,7 @@
       const tg = this.goals.find(g => g.trophy); if (tg) { const c = this.dinos.find(d => d.sp === tg.sp); if (c) this.makeTrophy(c); else this.spawn(tg.sp, { trophy: 1 }); }
       if (this.hunt.boss) this.bossT = 4;
       // big herbivore herds roam every map (15-40 head each; herdScale trims them on low-end devices / busy co-op servers)
+      this.jeeps = []; this.placeJeeps();
       this.herds = []; const hs = o.herdScale == null ? 1 : +o.herdScale; const R = REGIONS[this.region];
       if (hs > 0) for (const [sp, n] of (R.herds || [])) this.spawnHerd(sp, Math.max(15, Math.min(40, Math.round(n * hs))));
       this.hpScale = this.mode === 'coop' ? 1 + .45 * (Object.keys(this.players).length - 1) : 1;
@@ -258,7 +291,7 @@
       this.placeEye(pl); }
     placeEye(p) { if (p.stand >= 0) { const st = this.T.stands[p.stand]; p.x = st.x; p.z = st.z; p.y = st.y; } else p.y = Math.max(this.T.h(p.x, p.z) + (p.crouch ? 1.05 : 1.62), camFloor(this.T, p.x, p.z)); p.hide = p.stand < 0 && this.T.hides.some(h => Math.hypot(h.x - p.x, h.z - p.z) < 2.6); }
     // local movement (offline and client prediction); mx,mz = world-space move intent, |m| <= 1
-    movePlayer(pid, mx, mz, dt, fl) { const p = this.players[pid]; if (!p || p.down || this.over) return; fl = fl || {}; p.crouch = !!fl.crouch;
+    movePlayer(pid, mx, mz, dt, fl) { const p = this.players[pid]; if (!p || p.down || this.over) return; fl = fl || {}; if (p.veh != null) { const j = this.jeepOf && this.jeepOf(p); if (j) { this.placeSeat(p, j); return; } p.veh = null; } p.crouch = !!fl.crouch;
       if (p.stand >= 0) { p.mv = 0; p.sprint = false; p.sta = Math.min(100, p.sta + 11 * dt); this.placeEye(p); return; }
       let m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; m = 1; }
       const sprint = !!fl.sprint && !p.crouch && m > .5 && p.sta > 4, wade = this.T.h(p.x, p.z) < WATER - .25;
@@ -267,14 +300,14 @@
       const [nx, nz] = m > .02 ? moveBody(this.T, p.x, p.z, p.x + mx * spd * dt, p.z + mz * spd * dt, .4, PL_MOVE) : [p.x, p.z];
       const v = Math.hypot(nx - p.x, nz - p.z) / Math.max(dt, 1e-3); p.mv += (v - p.mv) * Math.min(1, dt * 8); if (v < .05 && p.mv < .1) p.mv = 0; p.x = nx; p.z = nz; settle(this.T, p, dt); this.placeEye(p); }
     // server: validate a client-reported position (speed limit, terrain, obstacles, bounds). Returns true when the client must be corrected.
-    claimPos(pid, x, z, fl, now) { const p = this.players[pid]; if (!p || p.down || this.over) return false; fl = fl || {}; if (!isFinite(x) || !isFinite(z)) return true;
+    claimPos(pid, x, z, fl, now) { const p = this.players[pid]; if (!p || p.down || this.over) return false; fl = fl || {}; if (!isFinite(x) || !isFinite(z)) return true; if (p.veh != null) { p.lastMv = now; return false; } // seated: the server drives the jeep
       const dt = Math.max(.02, Math.min(.5, now - (p.lastMv == null ? now - .1 : p.lastMv))); p.lastMv = now; p.crouch = !!fl.crouch; p.sprint = !!fl.sprint && !p.crouch;
       if (p.stand >= 0) { p.mv = 0; this.placeEye(p); return Math.hypot(x - p.x, z - p.z) > 1; }
       const maxD = SPEED.sprint * 1.15 * 1.25 * dt + .6; let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), bad = false; if (d > maxD) { dx *= maxD / d; dz *= maxD / d; bad = true; }
       const [nx, nz] = moveBody(this.T, p.x, p.z, p.x + dx, p.z + dz, .4, PL_MOVE); if (Math.hypot(nx - x, nz - z) > .9) bad = true;
       const v = Math.hypot(nx - p.x, nz - p.z) / dt; p.mv += (v - p.mv) * .5; if (v < .05) p.mv *= .5; p.x = nx; p.z = nz; const sx = p.x, sz = p.z; settle(this.T, p, dt); if (Math.hypot(p.x - sx, p.z - sz) > .5) bad = true; this.placeEye(p); return bad; }
     // climb into the nearest stand, or climb down
-    climb(pid) { const p = this.players[pid]; if (!p || p.down || this.over) return false; const T = this.T;
+    climb(pid) { const p = this.players[pid]; if (!p || p.down || this.over || p.veh != null) return false; const T = this.T;
       if (p.stand >= 0) { const st = T.stands[p.stand]; let bx = st.x + 3.4, bz = st.z; for (let k = 0; k < 8; k++) { const a = p.yaw + Math.PI + k * .8, x = st.x + Math.cos(a) * 3.4, z = st.z + Math.sin(a) * 3.4; if (T.h(x, z) > WATER - .5 && pushOut(T, x, z, .4)[0] === x) { bx = x; bz = z; break; } }
         p.stand = -1; p.x = bx; p.z = bz; this.placeEye(p); this.emit({ k: 'climb', p: pid, s: -1, x: +bx.toFixed(2), z: +bz.toFixed(2) }); return true; }
       let bi = -1, bd = 4.2; T.stands.forEach((st, i) => { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; bi = i; } });
@@ -301,6 +334,34 @@
       if (o.boss) { const B = o.boss; dn.boss = 1; dn.size = B.size; dn.bossName = B.name; dn.maxhp = dn.hp = S.hp * B.hp * (this.hpScale || 1); dn.armor = B.armor || 1; dn.kg = Math.round(S.kg[1] * 1.3); dn.aggro = true; }
       this.dinos.push(dn); return dn;
     }
+    placeJeeps() { const T = this.T, r = mulberry(this.seed ^ 0x6a33f), c = T.camp, spots = [];
+      const tryAt = (x, z, h) => { if (Math.hypot(x, z) > PLAY_R - 30 || T.h(x, z) < WATER + .6 || T.slope(x, z) > .35) return false; if (jeepFree(T, x, z, h, x, z) !== true) return false; if (spots.some(q => Math.hypot(q[0] - x, q[1] - z) < 8)) return false; spots.push([x, z, h]); return true; };
+      for (let k = 0, got = 0; k < 200 && got < 2; k++) { const a = r() * 6.283, d = 13 + r() * 12; if (tryAt(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, a + 1.57)) got++; } // two at camp
+      for (let k = 0, got = 0; k < 400 && got < 5; k++) { const a = r() * 6.283, d = 90 + r() * 300; if (tryAt(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, r() * 6.283)) got++; } // more around the map
+      spots.forEach(([x, z, h], i) => { const j = { id: i + 1, x, z, h, y: 0, v: 0, pitch: 0, roll: 0, drv: null, pas: null, hp: JEEP.hp, inp: { th: 0, st: 0, b: 0 }, noiseT: 0 }; jeepPose(T, j); this.jeeps.push(j); }); }
+    jeepOf(p) { return p && p.veh != null ? this.jeeps.find(j => j.id === p.veh) : null; }
+    // enter the nearest jeep within reach (driver seat first), or leave the one you're in
+    useJeep(pid, want) { const p = this.players[pid]; if (!p || p.down || this.over || p.stand >= 0) return false; const T = this.T; let j = this.jeepOf(p);
+      if (j) { if (want === 'enter') return false; const seat = p.seat; if (seat === 0) j.drv = null; else j.pas = null; p.veh = null; p.seat = null; if (seat === 0) j.inp = { th: 0, st: 0, b: 0 };
+        let best = null; for (let k = 0; k < 16 && !best; k++) { const a = j.h + (seat ? 1.57 : -1.57) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .4, d = 2.3 + (k > 8 ? 1 : 0), x = j.x + Math.cos(a) * d, z = j.z + Math.sin(a) * d;
+          if (T.h(x, z) > WATER - 1 && T.slope(x, z) < 1.3 && pushOut(T, x, z, .4)[0] === x && Math.hypot(x, z) < PLAY_R) best = [x, z]; }
+        if (!best) best = seatPos(j, seat); p.x = best[0]; p.z = best[1]; p.safe = null; settle(T, p); this.placeEye(p); this.emit({ k: 'jeep', p: pid, j: j.id, a: 'exit', x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); return true; }
+      if (want === 'exit') return false; let bj = null, bd = JEEP.enterR; for (const q of this.jeeps) { if (q.hp <= 0 || (q.drv != null && q.pas != null)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; bj = q; } }
+      if (!bj) return false; const seat = bj.drv == null ? 0 : 1; if (seat === 0) bj.drv = pid; else bj.pas = pid; p.veh = bj.id; p.seat = seat; p.crouch = false; p.sprint = false; this.placeSeat(p, bj);
+      this.emit({ k: 'jeep', p: pid, j: bj.id, a: 'enter', seat }); return true; }
+    swapSeat(pid) { const p = this.players[pid], j = this.jeepOf(p); if (!j) return false; const other = p.seat === 0 ? 1 : 0; if ((other === 0 ? j.drv : j.pas) != null) return false;
+      if (p.seat === 0) { j.drv = null; j.inp = { th: 0, st: 0, b: 0 }; } else j.pas = null; if (other === 0) j.drv = pid; else j.pas = pid; p.seat = other; this.placeSeat(p, j); this.emit({ k: 'jeep', p: pid, j: j.id, a: 'seat', seat: other }); return true; }
+    drive(pid, inp) { const p = this.players[pid], j = this.jeepOf(p); if (!j || p.seat !== 0 || !inp) return false; j.inp = { th: Math.max(-1, Math.min(1, +inp.th || 0)), st: Math.max(-1, Math.min(1, +inp.st || 0)), b: inp.b ? 1 : 0 }; return true; }
+    placeSeat(p, j) { const [x, z] = seatPos(j, p.seat); p.x = x; p.z = z; p.y = Math.max(j.y + JEEP.seatY, camFloor(this.T, x, z)); p.mv = Math.abs(j.v); p.hide = false; }
+    jeepStep(dt) { const T = this.T;
+      for (const j of this.jeeps) { const dv = j.drv != null ? this.players[j.drv] : null; if (dv && (dv.down || dv.veh !== j.id)) { j.drv = null; j.inp = { th: 0, st: 0, b: 0 }; }
+        const pv = j.pas != null ? this.players[j.pas] : null; if (pv && (pv.veh !== j.id)) j.pas = null;
+        if (j.hp > 0 && (j.v !== 0 || j.drv != null)) { const hit = driveJeep(T, j, j.drv != null ? j.inp : { b: 1 }, dt, this.dinos); if (hit > 7) { j.hp -= (hit - 7) * 4; this.emit({ k: 'crash', j: j.id, v: +hit.toFixed(1) }); } }
+        // engine noise: the louder the faster; herds bolt, predators come looking for the driver
+        if (j.drv != null && j.hp > 0 && (j.noiseT -= dt) <= 0) { j.noiseT = .5; const R = 45 + Math.abs(j.v) * 6; this.alarm(j.x, j.z, R * (Math.abs(j.v) > 2 ? 1 : .5), j.drv);
+          for (const d of this.dinos) if (d.st !== 'dead' && SPECIES[d.sp].beh === 'aggressive' && Math.hypot(d.x - j.x, d.z - j.z) < R * 1.6) { d.aware = Math.max(d.aware || 0, 1.1); d.sus = j.drv; d.susX = j.x; d.susZ = j.z; } }
+        if (j.hp <= 0 && !j.wreck) { j.wreck = 1; j.hp = 0; j.v = 0; this.emit({ k: 'wreck', j: j.id }); for (const id of [j.drv, j.pas]) if (id != null) this.useJeep(id, 'exit'); }
+        for (const id of [j.drv, j.pas]) if (id != null && this.players[id]) this.placeSeat(this.players[id], j); } }
     spawnHerd(sp, n) { const T = this.T, c = T.camp; let at = null;
       for (let k = 0; k < 120 && !at; k++) { const a = this.rng() * 6.283, r = 140 + this.rng() * 230, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (Math.hypot(x, z) > PLAY_R - 90) continue;
         let ok = 0; for (let j = 0; j < 9; j++) { const qx = x + Math.cos(j) * 14, qz = z + Math.sin(j) * 14; if (T.h(qx, qz) > WATER + .8 && T.slope(qx, qz) < .7) ok++; } if (ok >= 8) at = [x, z]; }
@@ -349,6 +410,7 @@
     // shot: {w, lv, o:[x,y,z], d:[x,y,z], s:seed}
     shoot(pid, sh) {
       const p = this.players[pid]; if (!p || p.down || this.over) return false; const W = D.wStats(sh.w, sh.lv); if (!W) return false;
+      if (p.veh != null && p.seat === 0) return false; // the driver keeps both hands on the wheel
       if (this.t - p.lastShot < .75 / W.rate) return false; p.lastShot = this.t;
       let d = sh.d; const l = Math.hypot(d[0], d[1], d[2]); if (!(l > 0)) return false; d = [d[0] / l, d[1] / l, d[2] / l];
       let o = [p.x, p.y, p.z]; // server-authoritative origin (a client origin within 2.5 m of it is accepted for lag)
@@ -406,7 +468,10 @@
     finish(win, reason) { this.over = true; const ps = {}; for (const id in this.players) { const p = this.players[id]; ps[id] = { name: p.name, score: p.score, kills: p.kills, shots: p.shots, hits: p.hits, weak: p.weak, cash: p.cash, xp: p.xp, deaths: p.deaths }; }
       let winner = null; if (this.mode === 'versus') { let best = -1; for (const id in ps) if (ps[id].score > best) { best = ps[id].score; winner = id; } }
       this.result = { win, reason, time: Math.round(this.t), players: ps, winner, hunt: this.hunt.id, mode: this.mode }; this.emit({ k: 'end', result: this.result }); }
-    hurtPlayer(p, dmg, dn) { if (p.down) return; p.hp -= dmg; this.emit({ k: 'hurt', p: p.id, dmg, hp: Math.max(0, p.hp), by: dn.id });
+    hurtPlayer(p, dmg, dn) { if (p.down) return; const j = this.jeepOf(p);
+      if (j) { j.hp -= dmg * 1.3; const a = Math.atan2(j.z - dn.z, j.x - dn.x); for (let k = 0; k < 6; k++) { const nx = j.x + Math.cos(a) * .25, nz = j.z + Math.sin(a) * .25; if (jeepFree(this.T, nx, nz, j.h, j.x, j.z) !== true) break; j.x = nx; j.z = nz; } j.v *= .3; jeepPose(this.T, j);
+        this.emit({ k: 'jeephit', j: j.id, by: dn.id, hp: Math.max(0, Math.round(j.hp)) }); dmg = Math.round(dmg * .3); if (j.hp <= 0) { this.jeepStep(0); } }
+      p.hp -= dmg; this.emit({ k: 'hurt', p: p.id, dmg, hp: Math.max(0, p.hp), by: dn.id });
       if (p.hp <= 0) { p.hp = 0; p.down = this.mode === 'solo' ? 999 : (this.mode === 'versus' ? 8 : 12); p.deaths++; if (this.mode === 'versus') p.score = Math.max(0, p.score - 50);
         this.emit({ k: 'down', p: p.id, t: p.down }); for (const d of this.dinos) if (d.target === p.id) { d.target = null; d.alarm = 0; } this.checkEnd(); } }
     step(dt) {
@@ -415,6 +480,7 @@
       for (const p of Object.values(this.players)) { if (p.adren > 0) p.adren -= dt; if (p.down && p.down < 900) { p.down -= dt; if (p.down <= 0) { p.down = 0; p.hp = this.mode === 'versus' ? 100 : 50; this.emit({ k: 'up', p: p.id, hp: p.hp }); } } }
       // boss arrival
       if (this.bossT != null && this.bossT > 0) { this.bossT -= dt; if (this.bossT <= 0) { const bd = this.spawn(this.hunt.boss.sp, { boss: this.hunt.boss, minR: 170, maxR: 230 }); this.emit({ k: 'boss', id: bd.id, name: bd.bossName }); this.emit({ k: 'roar', id: bd.id }); } }
+      if (this.jeeps.length) this.jeepStep(dt);
       if (this.herds.length) this.herdStep(dt);
       // survival waves
       if (this.hunt.t === 'survival' && this.hunt.waves && this.mode !== 'versus') { // the next wave comes a few seconds after the last one is down
@@ -532,10 +598,12 @@
       dn.x = nx; dn.z = nz; dn.y = T.h(nx, nz);
     }
     // compact network snapshot
-    snapshot() { return { t: +this.t.toFixed(2), tl: isFinite(this.timeLimit) ? this.timeLimit : 0, d: this.dinos.map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0) | (d.herd != null ? 8 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
-      p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have) }; }
+    // thin: leave out live herd animals more than 200 m from every hunter (the server sends them only every few snapshots)
+    snapshot(o) { const pl = o && o.thin ? Object.values(this.players) : null; const far = d => d.herd != null && d.st !== 'dead' && pl.every(p => Math.abs(p.x - d.x) + Math.abs(p.z - d.z) > 260);
+      return { t: +this.t.toFixed(2), tl: isFinite(this.timeLimit) ? this.timeLimit : 0, d: (pl ? this.dinos.filter(d => !far(d)) : this.dinos).map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0) | (d.herd != null ? 8 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
+      p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0) | (p.veh != null ? 8 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have), j: this.jeeps.map(j => [j.id, +j.x.toFixed(2), +j.y.toFixed(2), +j.z.toFixed(2), +j.h.toFixed(3), +j.pitch.toFixed(3), +j.roll.toFixed(3), +j.v.toFixed(1), j.drv == null ? -1 : j.drv, j.pas == null ? -1 : j.pas, Math.round(j.hp)]) }; }
     drainEvents() { const e = this.events; this.events = []; return e; }
   }
-  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, killCash, camFloor, settle, rockTop, grad, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
+  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, killCash, JEEP, driveJeep, jeepFree, jeepPose, seatPos, camFloor, settle, rockTop, grad, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PS_SIM = api;
 })(typeof self !== 'undefined' ? self : this);

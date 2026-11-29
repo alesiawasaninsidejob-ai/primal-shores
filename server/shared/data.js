@@ -70,14 +70,14 @@
   };
   // ---------- REGIONS & HUNTS ----------
   const REGIONS = [
-    { id: 'fern', name: 'Fern Bay', desc: 'Lush lowland coast. A gentle start.', lvl: 1, pal: { grass: 0x5d8a3a, grass2: 0x7aa04a, rock: 0x8a8270, sand: 0xd8c890, sky: 0x9cc8ec, fog: 0xbcd8e8, sun: 0xfff2d8, tree: 0x2f6a2a, water: 0x2a7a9a }, time: 'day' },
-    { id: 'ash', name: 'Ashen Highlands', desc: 'Volcanic ridges under smoky skies.', lvl: 3, pal: { grass: 0x6a6a3a, grass2: 0x8a7a4a, rock: 0x4a4440, sand: 0x6a5a4a, sky: 0xc8a080, fog: 0xa08878, sun: 0xffc890, tree: 0x4a5a2a, water: 0x6a3a2a }, time: 'dusk' },
-    { id: 'marsh', name: 'Mangrove Marsh', desc: 'Steaming wetlands full of ambushers.', lvl: 6, pal: { grass: 0x3f6a3a, grass2: 0x5a7a3a, rock: 0x5a5a4a, sand: 0x6a6a4a, sky: 0xa8c0a8, fog: 0x98b098, sun: 0xf0f0c0, tree: 0x24502a, water: 0x3a5a4a }, time: 'humid' },
-    { id: 'frost', name: 'Frostpeak Isle', desc: 'Snowbound tundra and feathered killers.', lvl: 9, pal: { grass: 0xb8c4c8, grass2: 0xdfe8ec, rock: 0x6a7480, sand: 0xc0c8cc, sky: 0xc8d8ea, fog: 0xdde6ee, sun: 0xf0f4ff, tree: 0x2a4a3a, water: 0x3a5a7a }, time: 'snow' },
-    { id: 'titan', name: 'Titan Caldera', desc: 'A lost crater where the giants rule.', lvl: 11, pal: { grass: 0x6a5a2a, grass2: 0x8a6a3a, rock: 0x3a2a26, sand: 0x8a6040, sky: 0xe07850, fog: 0xa05a40, sun: 0xffa070, tree: 0x3a4a1a, water: 0xa04020 }, time: 'red' }
+    { id: 'fern', herds: [['galli', 36], ['para', 24]], name: 'Fern Bay', desc: 'Lush lowland coast. A gentle start.', lvl: 1, pal: { grass: 0x5d8a3a, grass2: 0x7aa04a, rock: 0x8a8270, sand: 0xd8c890, sky: 0x9cc8ec, fog: 0xbcd8e8, sun: 0xfff2d8, tree: 0x2f6a2a, water: 0x2a7a9a }, time: 'day' },
+    { id: 'ash', herds: [['pachy', 26], ['trike', 18]], name: 'Ashen Highlands', desc: 'Volcanic ridges under smoky skies.', lvl: 3, pal: { grass: 0x6a6a3a, grass2: 0x8a7a4a, rock: 0x4a4440, sand: 0x6a5a4a, sky: 0xc8a080, fog: 0xa08878, sun: 0xffc890, tree: 0x4a5a2a, water: 0x6a3a2a }, time: 'dusk' },
+    { id: 'marsh', herds: [['galli', 30], ['brachi', 15]], name: 'Mangrove Marsh', desc: 'Steaming wetlands full of ambushers.', lvl: 6, pal: { grass: 0x3f6a3a, grass2: 0x5a7a3a, rock: 0x5a5a4a, sand: 0x6a6a4a, sky: 0xa8c0a8, fog: 0x98b098, sun: 0xf0f0c0, tree: 0x24502a, water: 0x3a5a4a }, time: 'humid' },
+    { id: 'frost', herds: [['edmo', 34], ['styra', 18]], name: 'Frostpeak Isle', desc: 'Snowbound tundra and feathered killers.', lvl: 9, pal: { grass: 0xb8c4c8, grass2: 0xdfe8ec, rock: 0x6a7480, sand: 0xc0c8cc, sky: 0xc8d8ea, fog: 0xdde6ee, sun: 0xf0f4ff, tree: 0x2a4a3a, water: 0x3a5a7a }, time: 'snow' },
+    { id: 'titan', herds: [['trike', 22], ['argo', 15]], name: 'Titan Caldera', desc: 'A lost crater where the giants rule.', lvl: 11, pal: { grass: 0x6a5a2a, grass2: 0x8a6a3a, rock: 0x3a2a26, sand: 0x8a6040, sky: 0xe07850, fog: 0xa05a40, sun: 0xffa070, tree: 0x3a4a1a, water: 0xa04020 }, time: 'red' }
   ];
-  // t: kill | trophy | timed | survival | boss
-  // goal: [{sp, n, req}] req: 'weak' (head/heart kill) | 'head' ; spawn: [[sp,count]] ; time seconds
+  // t: kill | trophy | cull | survival | boss   (no hunt has a clock: hunts end on objective, death or quit; only versus races are timed)
+  // goal: [{sp, n, req}] req: 'weak' (head/heart kill) | 'head' ; spawn: [[sp,count]] ; waves: survival waves, each starts once the last one is down
   const H = (id, region, name, t, goal, spawn, extra) => Object.assign({ id, region, name, t, goal, spawn, reward: { cash: 0, amber: 0, xp: 0 } }, extra || {});
   const HUNTS = [
     // Fern Bay
@@ -86,8 +86,8 @@
     H('f3', 'fern', 'Spitters', 'kill', [{ sp: 'dilo', n: 4 }], [['dilo', 4], ['galli', 3]], { brief: 'Dilophosaurus rush anything they spot. Crouch, close in, shoot first.' }),
     H('f4', 'fern', 'Clean Shot', 'trophy', [{ sp: 'galli', n: 2, req: 'weak' }], [['galli', 6]], { brief: 'Trophy hunt: two Gallimimus with head or heart shots.' }),
     H('f5', 'fern', 'Plated Giant', 'trophy', [{ sp: 'stego', n: 1, trophy: 1 }], [['stego', 3], ['para', 2]], { brief: 'A record Stegosaurus roams the island. Track down the marked giant.' }),
-    H('f6', 'fern', 'Dusk Ambush', 'survival', [], [['dilo', 3]], { time: 90, waves: [['dilo', 3], ['dilo', 4], ['dilo', 5]], brief: 'Survive 90 seconds of Dilophosaurus attacks.' }),
-    H('f7', 'fern', 'Against the Clock', 'timed', [{ sp: '*herb', n: 5 }], [['galli', 7], ['para', 5]], { time: 210, brief: 'Take five herbivores in 210 seconds. Shots spook the herd!' }),
+    H('f6', 'fern', 'Dusk Ambush', 'survival', [], [['dilo', 3]], { waves: [['dilo', 3], ['dilo', 4], ['dilo', 5]], brief: 'Hold out through three waves of Dilophosaurus attacks.' }),
+    H('f7', 'fern', 'Herd Cull', 'cull', [{ sp: '*herb', n: 6 }], [['galli', 7], ['para', 5]], { brief: 'Thin the herds: take six herbivores. Shots spook the whole herd!' }),
     H('f8', 'fern', 'BOSS: Old Scar', 'boss', [{ sp: 'allo', n: 1, boss: 1 }], [['galli', 3]], { boss: { sp: 'allo', name: 'Old Scar', hp: 3.2, size: 1.4 }, brief: 'A scarred Allosaurus rules Fern Bay. End its reign.' }),
     // Ashen Highlands
     H('a1', 'ash', 'Headbutters', 'kill', [{ sp: 'pachy', n: 3 }], [['pachy', 5]], { brief: 'Pachycephalosaurus charge when hurt. Keep distance.' }),
@@ -95,8 +95,8 @@
     H('a3', 'ash', 'Bull Hunters', 'kill', [{ sp: 'carno', n: 2 }], [['carno', 3]], { brief: 'Carnotaurus are fast and furious.' }),
     H('a4', 'ash', 'Living Tank', 'trophy', [{ sp: 'anky', n: 1, trophy: 1 }], [['anky', 3]], { brief: 'Armor everywhere — find the soft head.' }),
     H('a5', 'ash', 'Heart of Ash', 'trophy', [{ sp: 'trike', n: 2, req: 'weak' }], [['trike', 4]], { brief: 'Two Triceratops, clean kills only.' }),
-    H('a6', 'ash', 'Ember Rush', 'survival', [], [['carno', 1], ['pachy', 2]], { time: 120, waves: [['pachy', 3], ['carno', 1], ['pachy', 3], ['carno', 2]], brief: 'Survive two minutes. A stand keeps small biters off you.' }),
-    H('a7', 'ash', 'Ridge Sprint', 'timed', [{ sp: '*any', n: 6 }], [['pachy', 6], ['carno', 1], ['trike', 1]], { time: 210, brief: 'Six kills, any species, 210 seconds.' }),
+    H('a6', 'ash', 'Ember Rush', 'survival', [], [['carno', 1], ['pachy', 2]], { waves: [['pachy', 3], ['carno', 1], ['pachy', 3], ['carno', 2]], brief: 'Hold out through four waves. A stand keeps small biters off you.' }),
+    H('a7', 'ash', 'Ridge Sweep', 'cull', [{ sp: '*any', n: 7 }], [['pachy', 6], ['carno', 1], ['trike', 1]], { brief: 'Sweep the ridges: seven kills, any species.' }),
     H('a8', 'ash', 'BOSS: Ashmaw', 'boss', [{ sp: 'rex', n: 1, boss: 1 }], [['pachy', 2]], { boss: { sp: 'rex', name: 'Ashmaw', hp: 2.4, size: 1.25 }, brief: 'The volcano tyrant. Bring heavy firepower.' }),
     // Mangrove Marsh
     H('m1', 'marsh', 'Pack Tactics', 'kill', [{ sp: 'raptor', n: 6 }], [['raptor', 8]], { brief: 'Velociraptors hunt in packs. Don\'t let them flank you.' }),
@@ -104,8 +104,8 @@
     H('m3', 'marsh', 'River Fisher', 'kill', [{ sp: 'bary', n: 2 }], [['bary', 3]], { brief: 'Baryonyx stalk the shallows.' }),
     H('m4', 'marsh', 'Gentle Giant', 'trophy', [{ sp: 'brachi', n: 1, trophy: 1 }], [['brachi', 2], ['raptor', 3]], { brief: 'A colossal Brachiosaurus. A once-in-a-lifetime trophy.' }),
     H('m5', 'marsh', 'Silent Marsh', 'trophy', [{ sp: 'raptor', n: 4, req: 'head' }], [['raptor', 7]], { brief: 'Four raptor headshots.' }),
-    H('m6', 'marsh', 'Swamp Siege', 'survival', [], [['raptor', 4]], { time: 120, waves: [['raptor', 5], ['ptera', 2], ['raptor', 6], ['bary', 1]], brief: 'Find a stand or a blind and hold it for two minutes.' }),
-    H('m7', 'marsh', 'Mud Run', 'timed', [{ sp: '*any', n: 8 }], [['raptor', 6], ['ptera', 3]], { time: 210, brief: 'Eight kills in 210 seconds.' }),
+    H('m6', 'marsh', 'Swamp Siege', 'survival', [], [['raptor', 4]], { waves: [['raptor', 5], ['ptera', 2], ['raptor', 6], ['bary', 1]], brief: 'Find a stand or a blind and hold it through four waves.' }),
+    H('m7', 'marsh', 'Mud Run', 'cull', [{ sp: '*any', n: 9 }], [['raptor', 6], ['ptera', 3]], { brief: 'Clear the mud flats: nine kills.' }),
     H('m8', 'marsh', 'BOSS: Marsh King', 'boss', [{ sp: 'spino', n: 1, boss: 1 }], [['raptor', 3]], { boss: { sp: 'spino', name: 'Marsh King', hp: 2.6, size: 1.25 }, brief: 'The sail-backed king of the marsh.' }),
     // Frostpeak Isle
     H('p1', 'frost', 'Tundra Herd', 'kill', [{ sp: 'edmo', n: 3 }], [['edmo', 6]], { brief: 'Edmontosaurus migrate across the ice.' }),
@@ -113,22 +113,21 @@
     H('p3', 'frost', 'Spiked Crowns', 'kill', [{ sp: 'styra', n: 2 }], [['styra', 3], ['edmo', 2]], { brief: 'Styracosaurus defend their herd fiercely.' }),
     H('p4', 'frost', 'Scythe Claws', 'trophy', [{ sp: 'theri', n: 1, trophy: 1 }], [['theri', 3]], { brief: 'A huge Therizinosaurus. Mind the claws.' }),
     H('p5', 'frost', 'Cold Precision', 'trophy', [{ sp: 'edmo', n: 3, req: 'weak' }], [['edmo', 6]], { brief: 'Three clean Edmontosaurus kills.' }),
-    H('p6', 'frost', 'Blizzard', 'survival', [], [['utah', 3]], { time: 150, waves: [['utah', 4], ['utah', 4], ['theri', 1], ['utah', 6]], brief: 'Survive 150 seconds in the storm.' }),
-    H('p7', 'frost', 'Frozen Clock', 'timed', [{ sp: '*any', n: 8 }], [['edmo', 5], ['utah', 4]], { time: 210, brief: 'Eight kills before the storm hits.' }),
+    H('p6', 'frost', 'Blizzard', 'survival', [], [['utah', 3]], { waves: [['utah', 4], ['utah', 4], ['theri', 1], ['utah', 6]], brief: 'Survive four waves in the storm.' }),
+    H('p7', 'frost', 'Frozen Tally', 'cull', [{ sp: '*any', n: 9 }], [['edmo', 5], ['utah', 4]], { brief: 'Nine kills on the ice, any species.' }),
     H('p8', 'frost', 'BOSS: Frostfang', 'boss', [{ sp: 'giga', n: 1, boss: 1 }], [['utah', 3]], { boss: { sp: 'giga', name: 'Frostfang', hp: 2.6, size: 1.25 }, brief: 'The ice titan. Nothing survives its bite.' }),
     // Titan Caldera
     H('t1', 'titan', 'Crater Stalkers', 'kill', [{ sp: 'mega', n: 4 }], [['mega', 5]], { brief: 'Megaraptors roam the crater rim.' }),
     H('t2', 'titan', 'Earthshaker', 'trophy', [{ sp: 'argo', n: 1, trophy: 1 }], [['argo', 2], ['mega', 2]], { brief: 'The largest animal ever to walk. Bring it down.' }),
     H('t3', 'titan', 'Tyrant Valley', 'kill', [{ sp: 'rex', n: 2 }], [['rex', 2], ['mega', 2]], { brief: 'Two Tyrannosaurus share this valley.' }),
-    H('t4', 'titan', 'Last Stand', 'survival', [], [['mega', 3]], { time: 180, waves: [['mega', 4], ['carno', 2], ['mega', 5], ['rex', 1], ['mega', 6]], brief: 'Survive three minutes of the caldera\'s worst.' }),
-    H('t5', 'titan', 'Apex Gauntlet', 'timed', [{ sp: '*carn', n: 6 }], [['mega', 4], ['carno', 2], ['spino', 1]], { time: 240, brief: 'Six predators in four minutes.' }),
+    H('t4', 'titan', 'Last Stand', 'survival', [], [['mega', 3]], { waves: [['mega', 4], ['carno', 2], ['mega', 5], ['rex', 1], ['mega', 6]], brief: 'Survive five waves of the caldera\'s worst.' }),
+    H('t5', 'titan', 'Apex Gauntlet', 'cull', [{ sp: '*carn', n: 7 }], [['mega', 4], ['carno', 2], ['spino', 1]], { brief: 'Run the gauntlet: seven predators.' }),
     H('t6', 'titan', 'BOSS: Behemoth', 'boss', [{ sp: 'rex', n: 1, boss: 1 }], [['mega', 3]], { boss: { sp: 'rex', name: 'Behemoth', hp: 3.2, size: 1.5, armor: .8 }, brief: 'The alpha of all predators. The final hunt.' })
   ];
   // rewards scale with region index
   HUNTS.forEach(h => { const ri = REGIONS.findIndex(r => r.id === h.region); const k = Math.pow(1.75, ri);
-    const m = { kill: 1, trophy: 1.3, timed: 1.2, survival: 1.4, boss: 3 }[h.t];
-    h.reward = { cash: Math.round(900 * k * m / 50) * 50, amber: h.t === 'boss' ? 25 + ri * 10 : (h.t === 'trophy' ? 5 : 2), xp: Math.round(120 * k * m) };
-    if (!h.time && h.t !== 'survival') h.time = h.t === 'boss' ? 300 : 360; });
+    const m = { kill: 1, trophy: 1.3, cull: 1.25, survival: 1.4 + .05 * ((h.waves || []).length - 3), boss: 3 }[h.t];
+    h.reward = { cash: Math.round(900 * k * m / 50) * 50, amber: h.t === 'boss' ? 25 + ri * 10 : (h.t === 'trophy' ? 5 : 2), xp: Math.round(120 * k * m) }; delete h.time; });
   const HERB = { galli: 1, para: 1, stego: 1, pachy: 1, anky: 1, trike: 1, brachi: 1, edmo: 1, styra: 1, argo: 1, theri: 1 };
   function goalMatch(goalSp, sp) { if (goalSp === '*any') return true; if (goalSp === '*herb') return !!HERB[sp]; if (goalSp === '*carn') return !HERB[sp]; return goalSp === sp; }
   const XP_LEVELS = []; for (let i = 0, t = 0; i < 40; i++) { XP_LEVELS.push(t); t += Math.round(300 * Math.pow(1.25, i)); }

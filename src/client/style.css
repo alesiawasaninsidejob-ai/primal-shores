@@ -177,3 +177,10 @@ input[type=range]{accent-color:#e8b04a}
 .cashpop{position:absolute;left:50%;top:34%;transform:translateX(-50%);font-weight:900;font-size:34px;color:#7fe07a;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.6);pointer-events:none;animation:cashUp 1.5s ease-out forwards;z-index:30}.cashpop.weak{color:var(--gold2)}
 @keyframes cashUp{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
 .bounty{margin:4px 0}
+
+.drive{position:absolute;right:calc(14px + var(--safe-r));bottom:calc(18px + var(--safe-b));display:flex;gap:12px;align-items:flex-end;z-index:6}
+.pedal{pointer-events:auto;border:2px solid rgba(255,255,255,.35);border-radius:18px;color:#fff;font-weight:900;letter-spacing:1px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pedal small{display:block;font-size:9px;font-weight:600;opacity:.75;letter-spacing:0}
+.pedal.gas{width:86px;height:118px;background:linear-gradient(#3e8a3a,#24561f);font-size:18px}.pedal.brake{width:86px;height:78px;background:linear-gradient(#8a3a32,#55201b);font-size:14px}
+.pedal.on{filter:brightness(1.35);transform:scale(.96)}
+body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mrow{display:none}

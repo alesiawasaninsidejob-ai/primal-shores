@@ -4,9 +4,9 @@
   'use strict';
   const M = PS_MODELS, SIM = PS_SIM, D = PS_DATA, TX = PS_TEX;
   const QP = {
-    low: { pr: 1, aa: false, shadow: 0, shR: 0, grassR: 22, grassSp: 1.9, bushR: 60, treeNear: 0, treeFar: 300, fog: .0028, tStep: [2, 16], post: false, dino: 'low', nearChunk: 1 },
-    med: { pr: 1.5, aa: true, shadow: 1024, shR: 45, grassR: 38, grassSp: 1.45, bushR: 90, treeNear: 70, treeFar: 430, fog: .0019, tStep: [2, 8], post: false, dino: 'med', nearChunk: 1 },
-    high: { pr: 2, aa: true, shadow: 2048, shR: 70, grassR: 60, grassSp: 1.1, bushR: 120, treeNear: 110, treeFar: 540, fog: .0016, tStep: [2, 8], post: true, dino: 'high', nearChunk: 2 } };
+    low: { pr: 1, aa: false, shadow: 0, shR: 0, grassR: 22, grassSp: 1.9, bushR: 60, treeNear: 0, treeFar: 300, fog: .0028, tStep: [2, 16], post: false, dino: 'low', nearChunk: 1, herd: .45, herdLod: 60 },
+    med: { pr: 1.5, aa: true, shadow: 1024, shR: 45, grassR: 38, grassSp: 1.45, bushR: 90, treeNear: 70, treeFar: 430, fog: .0019, tStep: [2, 8], post: false, dino: 'med', nearChunk: 1, herd: .75, herdLod: 90 },
+    high: { pr: 2, aa: true, shadow: 2048, shR: 70, grassR: 60, grassSp: 1.1, bushR: 120, treeNear: 110, treeFar: 540, fog: .0016, tStep: [2, 8], post: true, dino: 'high', nearChunk: 2, herd: 1, herdLod: 130 } };
   let renderer, scene, camera, vmScene, vmRoot, vm = null, env = null, sun, hemi, vmSun, flash, skyMat, skyScene, envTex = null, pmrem = null;
   const views = new Map(), others = new Map(); let xrayOn = false, quality = 'med', Q = QP.med;
   const W = { time: 0 }; const U = { time: { value: 0 } };
@@ -213,10 +213,20 @@
     buildProps(T, R); buildTerrain(T, R); env.add(makeWater(T, R)); buildVegetation(T, R); return T; }
   // ---------- dinos ----------
   const SPI = SIM.SP_IDS;
-  function clearDinos() { for (const v of views.values()) scene.remove(v.root); views.clear(); for (const o of others.values()) scene.remove(o); others.clear(); }
+  function clearDinos() { for (const I of herdInst.values()) { scene.remove(I); I.material.dispose(); } herdInst.clear(); for (const v of views.values()) scene.remove(v.root); views.clear(); for (const o of others.values()) scene.remove(o); others.clear(); }
   const markerGeo = new THREE.OctahedronGeometry(.6, 0);
-  function syncDinos(rows, dt, t) { const seen = new Set();
-    for (const r of rows) { const [id, spi, x, y, z, h, st, hp, flags, size, v] = r; seen.add(id); let w = views.get(id);
+  // herd members past herdLod metres are drawn as one instanced, unskinned rest-pose mesh per species (one draw call per herd
+  // species); full skinned models (built lazily) only for the nearby ones, and nothing past the far tree distance
+  const herdInst = new Map(); const _hm = new THREE.Matrix4(), _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _hs = new THREE.Vector3(), _hy = new THREE.Vector3(0, 1, 0);
+  function herdMesh(sp) { let I = herdInst.get(sp); if (I) return I; const m = M.makeDino(sp, 1, 'low'); let sk = null; m.root.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
+    const mat = sk.material.clone(); I = new THREE.InstancedMesh(sk.geometry, mat, 48); I.count = 0; I.frustumCulled = false; I.castShadow = false; I.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(I); herdInst.set(sp, I); I.userData.B = m.B; return I; }
+  function syncDinos(rows, dt, t) { const seen = new Set(); for (const I of herdInst.values()) I.count = 0; W.herdStats = { full: 0, inst: 0, culled: 0 };
+    for (const r of rows) { const [id, spi, x, y, z, h, st, hp, flags, size, v] = r;
+      if (flags & 8) { const dx = x - camera.position.x, dz = z - camera.position.z, cd = Math.hypot(dx, dz), lod = Q.herdLod + (views.has(id) ? 15 : 0);
+        if (cd > Q.treeFar || (st === 5 && cd > lod)) { W.herdStats.culled++; continue; }
+        if (cd > lod) { const I = herdMesh(SPI[spi]); if (I.count < 48) { const bob = st === 2 ? Math.abs(Math.sin(t * 9 + id)) * .12 * size : 0; _hq.setFromAxisAngle(_hy, -h); _hv.set(x, y + bob, z); _hs.setScalar(size); _hm.compose(_hv, _hq, _hs); I.setMatrixAt(I.count++, _hm); I.instanceMatrix.needsUpdate = true; W.herdStats.inst++; } continue; }
+        W.herdStats.full++; }
+      seen.add(id); let w = views.get(id);
       if (!w) { const sp = SPI[spi]; const m = M.makeDino(sp, size); m.sp = sp; m.id = id; m.size = size; scene.add(m.root); m.xr.visible = xrayOn; views.set(id, m); w = m; w.st = st;
         if (flags & 3) { const mk = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: flags & 2 ? 0xff3030 : 0xffd040, fog: false, depthTest: false, transparent: true, opacity: .9, toneMapped: false })); mk.renderOrder = 11; mk.position.y = w.B.H * 2.4 + 2; mk.scale.setScalar(Math.max(1, w.B.H * .4)); w.root.add(mk); w.marker = mk; } }
       w.root.position.set(x, y, z); w.root.rotation.y = -h; w.hp = hp; w.flags = flags; w.vel = v;
@@ -225,13 +235,22 @@
       if (st === 5) { w.deadT = (w.deadT || 0) + dt; const f = Math.min(1, w.deadT / 1.1), e = f * f * (3 - 2 * f); w.root.rotation.x = e * 1.5 * (w.id % 2 ? 1 : -1); w.root.position.y = y + Math.sin(e * Math.PI) * w.B.H * .12 - e * w.B.H * .05;
         if (f < 1) { M.animDino(w, 0, 0, dt, t); w.legs.forEach(L => { L.hip.rotation.z += (.9 - L.hip.rotation.z) * e * .2; }); w.neckIdx.forEach(b => w.bones[b].rotation.z += (-.25 - w.bones[b].rotation.z) * e * .3); if (w.jaw) w.jaw.rotation.z = -.4 * e; }
         if (w.marker) w.marker.visible = false; w.xr.visible = false; w.ghost.visible = false; }
-      else { if (camD < 260 || (W.frameN & 1)) M.animDino(w, st, v, camD < 260 ? dt : dt * 2, t); if (w.marker) { w.marker.rotation.y += dt * 2; w.marker.position.y = w.B.H * 2.4 + 2 + Math.sin(t * 3) * .3; } w.xr.visible = xrayOn; w.ghost.visible = xrayOn; } }
+      else { const ev = (flags & 8) ? (camD < 35 ? 1 : 3) : (camD < 260 ? 1 : 2); if (ev === 1 || ((W.frameN + id) % ev) === 0) M.animDino(w, st, v, dt * ev, t); if (w.marker) { w.marker.rotation.y += dt * 2; w.marker.position.y = w.B.H * 2.4 + 2 + Math.sin(t * 3) * .3; } w.xr.visible = xrayOn; w.ghost.visible = xrayOn; } }
     for (const [id, w] of views) if (!seen.has(id)) { scene.remove(w.root); views.delete(id); } }
+  // ---------- jeeps ----------
+  const jeepViews = new Map();
+  function syncJeeps(rows, dt, steer) { const seen = new Set();
+    for (const r of rows || []) { const [id, x, y, z, h, pitch, roll, v, drv, pas, hp] = r; seen.add(id); let o = jeepViews.get(id); if (!o) { o = M.jeepModel(); scene.add(o); jeepViews.set(id, o); }
+      o.position.set(x, y, z); o.rotation.set(roll, -h, pitch, 'YZX'); o.userData.spin = (o.userData.spin || 0) - v * dt / .44; for (const w of o.userData.wheels) w.rotation.z = o.userData.spin;
+      const sa = (steer && steer.id === id ? steer.st : 0) * .45; for (const w of o.userData.front) w.rotation.y = -sa; o.visible = camera.position.distanceTo(o.position) < Q.treeFar;
+      if (hp <= 0 && !o.userData.wreck) { o.userData.wreck = 1; o.traverse(m => { if (m.isMesh && m.material && m.material.color) { m.material = m.material.clone(); m.material.color.multiplyScalar(.35); } }); } }
+    for (const [id, o] of jeepViews) if (!seen.has(id)) { scene.remove(o); jeepViews.delete(id); } }
+  function clearJeeps() { for (const o of jeepViews.values()) scene.remove(o); jeepViews.clear(); }
   function setXray(on) { xrayOn = on; for (const w of views.values()) { w.xr.visible = on && w.st !== 5; w.ghost.visible = on && w.st !== 5; } }
   function syncPlayers(list, me, dt) { const seen = new Set();
     for (const p of list) { if (p.id === me) continue; seen.add(p.id); let o = others.get(p.id);
       if (!o) { o = M.hunterModel(p.color || 0x3a6a9a); const tag = nameTag(p.name); tag.position.y = 2.3; o.add(tag); scene.add(o); others.set(p.id, o); }
-      const crouch = !!(p.flags & 1), gy = p.stand >= 0 && W.T.stands[p.stand] ? W.T.stands[p.stand].g + 2.95 : p.y - (crouch ? 1.05 : 1.62);
+      const crouch = !!(p.flags & 1) || !!(p.flags & 8), gy = p.stand >= 0 && W.T.stands[p.stand] ? W.T.stands[p.stand].g + 2.95 : p.y - (crouch ? 1.05 : 1.62);
       o.position.set(p.x, gy, p.z); o.rotation.y = -p.yaw; o.visible = !p.down; o.userData.anim(dt || .016, p.mv || 0, crouch, p.pitch); }
     for (const [id, o] of others) if (!seen.has(id)) { scene.remove(o); others.delete(id); } }
   function nameTag(name) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 8, 256, 48); g.fillStyle = '#ffd890'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.fillText(name.slice(0, 14), 128, 43);
@@ -313,6 +332,6 @@
       mComp.uniforms.t.value = rtMain.texture; mComp.uniforms.b.value = post.a.texture; mComp.uniforms.exposure.value = renderer.toneMappingExposure; fs(mComp, null); }
     else { renderer.setRenderTarget(null); renderer.render(scene, camera); if (vm && vm.visible) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene, W.vmCam); renderer.autoClear = true; } } }
   W.QP = QP; W.quality = () => quality;
-  Object.assign(W, { init, load, syncDinos, syncPlayers, setXray, blood, dust, tracer, boom, projectile, updateFx, muzzle, setViewModel, updateViewModel, setView, setStand, project, render, resize, setQuality, detectQuality, views, clearDinos, burst });
+  Object.assign(W, { init, load, syncJeeps, clearJeeps, syncDinos, syncPlayers, setXray, blood, dust, tracer, boom, projectile, updateFx, muzzle, setViewModel, updateViewModel, setView, setStand, project, render, resize, setQuality, detectQuality, views, clearDinos, burst });
   window.PS_WORLD = W;
 })();

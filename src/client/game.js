@@ -17,9 +17,9 @@
     S = { hunt, mode: o.mode || 'solo', save, net: o.net || null, seed, T, me, players, region, loadout, cur: 0, yaw: 0, pitch: -.04, hp: 100, down: false,
       scoped: false, zoomF: 0, firing: false, nextShot: 0, recoil: 0, adrenT: 0, xrayT: 0, t: 0, paused: false, rows: [], snaps: [], pl: [], goals: hunt.goal.map(() => 0), timeLeft: 0, tl: 0,
       lastAim: 0, onEnd: o.onEnd, ended: false, kills: 0, msgs: [], bossId: null, beatT: 0, shake: 0, stats: { shots: 0 }, joy: { x: 0, y: 0, id: null }, crouch: false, sprint: false, eyeOff: 0, stepT: 0, perf: { n: 0, sum: 0, t0: 0 } };
-    if (!S.net) { S.match = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, players }); S.lp = S.match.players[me]; }
+    if (!S.net) { S.match = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, players, herdScale: (WR.QP[WR.quality()] || {}).herd || .75 }); S.lp = S.match.players[me]; }
     else { // local predicted hunter, moved with the same shared code the server validates with
-      const tmp = new SIM.Match({ hunt: hunt.id, mode: 'coop', seed, players: players.map(p => ({ id: p.id, name: p.name })) }); S.lp = tmp.players[me]; S.mover = { T, players: { [me]: S.lp }, over: false, placeEye: SIM.Match.prototype.placeEye };
+      const tmp = new SIM.Match({ hunt: hunt.id, mode: 'coop', seed, herdScale: 0, players: players.map(p => ({ id: p.id, name: p.name })) }); S.lp = tmp.players[me]; S.mover = { T, players: { [me]: S.lp }, over: false, placeEye: SIM.Match.prototype.placeEye };
       S.mover.movePlayer = SIM.Match.prototype.movePlayer; }
     S.yaw = S.lp.yaw + Math.PI; // face out of camp
     G.active = true; G.S = S; buildHud(); selectWeapon(0); AU.setMode('hunt', hunt.region); AU.boss = hunt.t === 'boss'; AU.tension = 0;
@@ -27,7 +27,7 @@
     last = performance.now(); if (!raf) raf = requestAnimationFrame(frame);
   }
   const isTouch = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  function stop() { G.active = false; S = null; G.S = null; WR.clearDinos(); WR.setXray(false); $('#hud').innerHTML = ''; $('#hud').classList.add('hidden'); $('#scope').classList.add('hidden'); document.body.classList.remove('xray', 'adren', 'scoped'); }
+  function stop() { try { AU.engine(null); } catch (e) {} WR.clearJeeps && WR.clearJeeps(); G.active = false; S = null; G.S = null; WR.clearDinos(); WR.setXray(false); $('#hud').innerHTML = ''; $('#hud').classList.add('hidden'); $('#scope').classList.add('hidden'); document.body.classList.remove('xray', 'adren', 'scoped'); }
   // ---------- HUD ----------
   function buildHud() {
     const h = $('#hud'); h.classList.remove('hidden');
@@ -43,7 +43,8 @@
       <button class="ibtn item" data-act="adren"><b>⚡</b><span id="cAdr">${it.adren}</span></button>
       <button class="ibtn item" data-act="xray"><b>◉</b><span id="cXr">${it.xray}</span></button>
     </div>
-    <div class="hud-move"><button id="bClimb" class="ibtn wide hidden" data-act="climb">Climb</button><div class="mrow"><button id="bCrouch" class="ibtn" data-act="crouch" aria-label="Crouch">⤓</button><button id="bSprint" class="ibtn" data-act="sprint" aria-label="Sprint">»</button></div><div class="sta"><i id="staFill"></i></div></div>
+    <div id="drive" class="drive hidden"><button id="bBrake" class="pedal brake">BRAKE<small>reverse</small></button><button id="bGas" class="pedal gas">GAS</button></div>
+    <div class="hud-move"><button id="bJeep" class="ibtn wide hidden" data-act="jeep">Enter jeep</button><button id="bSeat" class="ibtn wide hidden" data-act="seat">Swap seat</button><button id="bClimb" class="ibtn wide hidden" data-act="climb">Climb</button><div class="mrow"><button id="bCrouch" class="ibtn" data-act="crouch" aria-label="Crouch">⤓</button><button id="bSprint" class="ibtn" data-act="sprint" aria-label="Sprint">»</button></div><div class="sta"><i id="staFill"></i></div></div>
     <div class="hud-right">
       <div id="zoomWrap" class="zoomwrap hidden"><input id="zoom" type="range" min="0" max="100" value="60" orient="vertical"><span id="zoomTxt">4x</span></div>
       <button class="ibtn wpn" data-act="switch"><span id="wName">Rifle</span><small id="wAmmo">5/5</small></button>
@@ -57,6 +58,7 @@
     h.querySelectorAll('[data-act]').forEach(b => { if (b.dataset.act === 'fire') return; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); act(b.dataset.act); }); });
     const z = $('#zoom'); z.addEventListener('input', () => { S.zoomF = +z.value / 100; }); z.addEventListener('pointerdown', e => e.stopPropagation());
     setupTouch(); updObj();
+    for (const [id, k] of [['bGas', 'gas'], ['bBrake', 'brake']]) { const b = $('#' + id); const on = (v) => (e) => { e.preventDefault(); e.stopPropagation(); S[k] = v; b.classList.toggle('on', v); }; b.addEventListener('pointerdown', on(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, on(false)); }
   }
   function act(a) { if (!S) return; AU.init();
     if (a === 'fullscreen') { G.toggleFullscreen && G.toggleFullscreen(); return; }
@@ -70,6 +72,8 @@
     else if (a === 'crouch') { S.crouch = !S.crouch; if (S.crouch) S.sprint = false; AU.ui(); }
     else if (a === 'sprint') { S.sprint = !S.sprint; S.sprintMoved = false; if (S.sprint) { S.crouch = false; S.scoped = false; updScope(); } AU.ui(); }
     else if (a === 'climb') climb();
+    else if (a === 'jeep') { if (S.match) { if (S.match.useJeep(S.me)) AU.ui(); } else { S.net.send({ t: 'jeep' }); AU.ui(); } }
+    else if (a === 'seat') { if (S.match) S.match.swapSeat(S.me); else S.net.send({ t: 'jeep', a: 'seat' }); AU.ui(); }
     else if (a === 'medkit' || a === 'adren' || a === 'xray') useItem(a);
   }
   function climb() { if (S.match) { if (S.match.climb(S.me)) AU.ui(); } else { S.net.send({ t: 'climb' }); AU.ui(); } }
@@ -104,7 +108,7 @@
   const keys = {};
   window.addEventListener('keydown', e => { if (!S || e.repeat) return; keys[e.code] = 1; const k = e.code;
     if (k === 'Space' || k === 'KeyF') { S.firing = true; S.fireEdge = true; S.fireEdgeT = S.t; tryFire(); } else if (k === 'KeyZ') act('scope'); else if (k === 'KeyR') act('reload'); else if (k === 'KeyQ') act('switch');
-    else if (k === 'KeyE') act('climb'); else if (k === 'KeyC' || k === 'ControlLeft') act('crouch'); else if (k === 'ShiftLeft' || k === 'ShiftRight') { S.sprint = true; S.crouch = false; }
+    else if (k === 'KeyE') act('climb'); else if (k === 'KeyG') act('jeep'); else if (k === 'KeyH') act('seat'); else if (k === 'KeyC' || k === 'ControlLeft') act('crouch'); else if (k === 'ShiftLeft' || k === 'ShiftRight') { S.sprint = true; S.crouch = false; }
     else if (k === 'Digit1') act('medkit'); else if (k === 'Digit2') act('adren'); else if (k === 'Digit3') act('xray'); else if (k === 'Escape') act('pause'); else if (k === 'ArrowLeft') S.yaw -= .1; else if (k === 'ArrowRight') S.yaw += .1; });
   window.addEventListener('keyup', e => { keys[e.code] = 0; if (!S) return; if (e.code === 'Space' || e.code === 'KeyF') S.firing = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') S.sprint = false; });
   window.addEventListener('wheel', e => { if (!S || !S.scoped) return; S.zoomF = Math.max(0, Math.min(1, S.zoomF - e.deltaY * .001)); $('#zoom').value = S.zoomF * 100; }, { passive: true });
@@ -118,7 +122,7 @@
     return [a * (Math.sin(t * .9) + .5 * Math.sin(t * 2.3 + 1)), a * .8 * (Math.cos(t * .7) + .4 * Math.sin(t * 1.9))]; }
   function aimDir() { const sw = swayOff(), y = S.yaw + sw[0], p = S.pitch + sw[1] + S.recoil, cp = Math.cos(p); return [cp * Math.cos(y), Math.sin(p), cp * Math.sin(y)]; }
   const eye = () => [S.lp.x, S.lp.y, S.lp.z];
-  function tryFire() { const w = S.loadout[S.cur], W = w.W; if (S.down || S.ended) return;
+  function tryFire() { if (S && S.myJ && S.seat === 0) return; const w = S.loadout[S.cur], W = w.W; if (S.down || S.ended) return;
     if (w.reloadT > 0) return; if (S.t < S.nextShot) return;
     if (w.ammo <= 0) { AU.dry(); reload(); return; }
     if (!W.auto && !S.fireEdge) return; S.fireEdge = false; if (S.sprint) { S.sprint = false; S.nextShot = S.t + .2; return; }
@@ -130,7 +134,11 @@
     else SIM.spreadDirs(d, Math.min(W.pel || 1, 4), W.spr || 0, seed).forEach(dd => { const len = Math.min(600, SIM.rayTerrain(S.T, o, dd, 600), SIM.rayObs(S.T, o, dd, 600)); WR.tracer(o, dd, len); });
     if (w.ammo <= 0) setTimeout(() => S && S.loadout[S.cur] === w && reload(), 250); updAmmo(); }
   function sendMove(force) { if (!S || !S.net) return; if (!force && S.t - S.lastAim < .066) return; S.lastAim = S.t; const lp = S.lp;
-    S.net.send({ t: 'mv', x: +lp.x.toFixed(2), z: +lp.z.toFixed(2), c: S.crouch ? 1 : 0, r: lp.sprint ? 1 : 0, y: +S.yaw.toFixed(3), p: +S.pitch.toFixed(3) }); }
+    S.net.send({ t: 'mv', x: +lp.x.toFixed(2), z: +lp.z.toFixed(2), c: S.crouch ? 1 : 0, r: lp.sprint ? 1 : 0, y: +S.yaw.toFixed(3), p: +S.pitch.toFixed(3) });
+    if (S.myJ && S.seat === 0 && S.drvIn) S.net.send({ t: 'drv', th: S.drvIn.th, st: +S.drvIn.st.toFixed(2), b: S.drvIn.b }); }
+  // the jeep I'm in (row from the snapshot) and its driver input
+  function jeepInput() { let st = S.joy.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), th = (S.gas || keys.KeyW ? 1 : 0) - (S.brake || keys.KeyS ? 1 : 0); if (!th && Math.abs(S.joy.y) > .35) th = -Math.sign(S.joy.y);
+    if (G.botDrive) ({ th, st } = G.botDrive); return { th, st: Math.max(-1, Math.min(1, st)), b: 0 }; }
   function curFov() { const b = WR.baseFov(); return S && S.scoped ? b / zoomX() : b * (S && S.lp && S.lp.sprint ? 1.06 : 1); }
   // ---------- events ----------
   function onEvent(e) { if (!S) return; const me = S.me, lp = S.lp;
@@ -147,6 +155,12 @@
       case 'heal': if (e.p === me) S.hp = e.hp; break;
       case 'down': if (e.p === me) { S.down = true; S.hp = 0; S.scoped = false; updScope(); if (S.mode !== 'solo') msg(`You are down! Back in ${Math.round(e.t)}s`, 'warn'); } else feed(`${pname(e.p)} is down!`); break;
       case 'up': if (e.p === me) { S.down = false; S.hp = e.hp; msg('Back in the fight', 'good'); } break;
+      case 'jeep': if (e.p === me) { if (e.a === 'exit') { if (S.net) { lp.x = e.x; lp.z = e.z; lp.stand = -1; S.mover.placeEye(lp); } S.eyeY = null; msg('Out of the jeep', 'sub'); }
+          else if (e.a === 'enter') msg(e.seat === 0 ? (isTouch() ? 'Driving — stick steers, GAS / BRAKE pedals' : 'Driving — W/S gas & brake, A/D steer, G to get out') : 'Gunner seat — shoot while your partner drives', 'sub'); else msg(e.seat === 0 ? 'Driver seat' : 'Gunner seat', 'sub'); } break;
+      case 'jeephit': if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, .9); msg('The jeep is hit! ' + e.hp + ' HP', 'warn'); AU.hurt && AU.hurt(); } break;
+      case 'crash': if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, Math.min(1, e.v / 12)); AU.thud && AU.thud(2); } break;
+      case 'wreck': if (S.myJ && S.myJ[0] === e.j) msg('The jeep is wrecked!', 'warn'); else feed('A jeep was wrecked'); break;
+      case 'stampede': { const sp = D.SPECIES[e.sp]; if (Math.hypot(e.x - lp.x, e.z - lp.z) < 260) feed(`${sp ? sp.name : 'Herd'} herd stampede!`); } break;
       case 'climb': if (e.p === me) { if (S.net) { lp.stand = e.s; if (e.x != null) { lp.x = e.x; lp.z = e.z; } S.mover.placeEye(lp); } if (e.s >= 0) { S.crouch = false; msg('In the stand — small predators can\'t reach you', 'sub'); } } break;
       case 'roar': { const w = WR.views.get(e.id); if (w) { const p = w.root.position, dx = p.x - lp.x, dz = p.z - lp.z; const rel = Math.atan2(dz, dx) - S.yaw; AU.roar(D.SPECIES[w.sp].pitch * (w.flags & 2 ? .8 : 1), Math.hypot(dx, dz) * .6, Math.sin(rel)); w.roarT = 1.4; } if (e.enrage) msg('The boss is ENRAGED!', 'warn'); break; }
       case 'boss': S.bossId = e.id; msg(`${e.name} has appeared!`, 'warn'); break;
@@ -195,11 +209,12 @@
   function interp() { const sn = S.snaps; if (!sn.length) return { rows: [], pl: [] }; const rt = performance.now() - 110; let a = sn[0], b = sn[sn.length - 1];
     for (let i = sn.length - 1; i > 0; i--) if (sn[i - 1].at <= rt) { a = sn[i - 1]; b = sn[i]; break; }
     const pmap = (p) => ({ id: p[0], yaw: p[1], pitch: p[2], stand: p[3], hp: p[4], score: p[5], down: p[6], x: p[8], y: p[9], z: p[10], flags: p[11], mv: p[12] });
-    if (a === b) { S.viewT = b.s.t; return { rows: b.s.d, pl: b.s.p.map(pmap) }; } const f = Math.max(0, Math.min(1.2, (rt - a.at) / Math.max(1, b.at - a.at))); S.viewT = a.s.t + (b.s.t - a.s.t) * f;
+    if (a === b) { S.viewT = b.s.t; return { rows: b.s.d, pl: b.s.p.map(pmap), jr: b.s.j || [] }; } const f = Math.max(0, Math.min(1.2, (rt - a.at) / Math.max(1, b.at - a.at))); S.viewT = a.s.t + (b.s.t - a.s.t) * f;
     const am = new Map(a.s.d.map(r => [r[0], r])), apm = new Map(a.s.p.map(p => [p[0], p]));
     const rows = b.s.d.map(r => { const p = am.get(r[0]); if (!p) return r; const o = r.slice(); o[2] = p[2] + (r[2] - p[2]) * f; o[3] = p[3] + (r[3] - p[3]) * f; o[4] = p[4] + (r[4] - p[4]) * f; o[5] = lerpA(p[5], r[5], f); return o; });
     const pl = b.s.p.map(q => { const o = pmap(q), p = apm.get(q[0]); if (p && Math.hypot(q[8] - p[8], q[10] - p[10]) < 10) { o.x = p[8] + (q[8] - p[8]) * f; o.y = p[9] + (q[9] - p[9]) * f; o.z = p[10] + (q[10] - p[10]) * f; o.yaw = lerpA(p[1], q[1], f); } return o; });
-    return { rows, pl }; }
+    const ajm = new Map((a.s.j || []).map(r => [r[0], r])); const jr = (b.s.j || []).map(r => { const p = ajm.get(r[0]); if (!p) return r; const o = r.slice(); for (const k of [1, 2, 3, 5, 6]) o[k] = p[k] + (r[k] - p[k]) * f; o[4] = lerpA(p[4], r[4], f); return o; });
+    return { rows, pl, jr }; }
   // ---------- main loop ----------
   let last = 0, raf = 0;
   function frame(now) { raf = requestAnimationFrame(frame); const raw = Math.max(0, (now - last) / 1000), rdt = Math.min(.05, raw); last = now;
@@ -218,14 +233,23 @@
     // movement (same shared code offline and as client prediction online)
     const lp = S.lp; const [mx, mz, ml] = S.down || S.ended ? [0, 0, 0] : moveIntent(); if (ml >= .1 && S.sprint) S.sprintMoved = true; if (ml < .1 && S.sprint && S.sprintMoved && !keys.ShiftLeft && !keys.ShiftRight && !G.botMove) { S.sprint = false; S.sprintMoved = false; }
     const fl = { sprint: S.sprint && !S.scoped, crouch: S.crouch }, scopeSlow = S.scoped ? .5 : 1;
-    if (S.match) S.match.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl); else S.mover.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl);
+    if (S.myJ) { S.drvIn = S.seat === 0 && !S.down && !S.ended ? jeepInput() : null; if (S.match && S.drvIn) S.match.drive(S.me, S.drvIn); }
+    else if (S.match) S.match.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl); else S.mover.movePlayer(S.me, mx * scopeSlow, mz * scopeSlow, dt, fl);
     if (lp.sprint === false && S.sprint && lp.sta < 5) S.sprint = false;
     // simulation
     let tl = S.tl, tnow = 0;
-    if (S.match) { S.match.setAim(S.me, { yaw: S.yaw, pitch: S.pitch }); S.match.step(dt); const ev = S.match.drainEvents(); ev.forEach(onEvent); if (!S) return; const sn = S.match.snapshot(); S.rows = sn.d;
+    if (S.match) { S.match.setAim(S.me, { yaw: S.yaw, pitch: S.pitch }); S.match.step(dt); const ev = S.match.drainEvents(); ev.forEach(onEvent); if (!S) return; const sn = S.match.snapshot(); S.rows = sn.d; S.jr = sn.j || [];
       S.pl = sn.p.map(pp => ({ id: pp[0], yaw: pp[1], pitch: pp[2], stand: pp[3], hp: pp[4], score: pp[5], down: pp[6], x: pp[8], y: pp[9], z: pp[10], flags: pp[11], mv: pp[12] })); tl = sn.tl; tnow = sn.t; S.hp = lp.hp; }
-    else { sendMove(); const ip = interp(); S.rows = ip.rows; S.pl = ip.pl; const ls = S.snaps[S.snaps.length - 1]; if (ls) { tl = ls.s.tl; tnow = ls.s.t + (performance.now() - ls.at) / 1000; if (ls.s.g) { if (ls.s.g.join() !== S.goals.join()) { S.goals = ls.s.g; updObj(); } } const mine = ls.s.p.find(p => p[0] === S.me); if (mine) { S.hp = mine[4]; } } }
+    else { sendMove(); const ip = interp(); S.rows = ip.rows; S.pl = ip.pl; S.jr = ip.jr || [];
+      { const now = performance.now(), ids = new Set(); S.herdKeep = S.herdKeep || new Map(); // far herd animals arrive only in every 4th snapshot: hold their last row
+        for (const r of S.rows) { ids.add(r[0]); if (r[8] & 8) S.herdKeep.set(r[0], [r, now]); } for (const [id, [r, at]] of S.herdKeep) { if (ids.has(id)) continue; if (now - at > 2600) S.herdKeep.delete(id); else S.rows.push(r); } } const ls = S.snaps[S.snaps.length - 1]; if (ls) { tl = ls.s.tl; tnow = ls.s.t + (performance.now() - ls.at) / 1000; if (ls.s.g) { if (ls.s.g.join() !== S.goals.join()) { S.goals = ls.s.g; updObj(); } } const mine = ls.s.p.find(p => p[0] === S.me); if (mine) { S.hp = mine[4]; } } }
     if (!S) return;
+    { const J = (S.jr || []).find(r => r[8] === S.me || r[9] === S.me) || null; const was = S.myJ; S.myJ = J; S.seat = J ? (J[8] === S.me ? 0 : 1) : null;
+      if (J) { const jo = { x: J[1], z: J[3], h: J[4] }; if (!was || was[0] !== J[0]) { S.yaw = J[4]; S.jh = J[4]; S.scoped = false; S.crouch = false; S.sprint = false; updScope(); } S.yaw += SIM.angDiff(J[4], S.jh); S.jh = J[4];
+        if (S.net) { const [x, z] = SIM.seatPos(jo, S.seat); lp.x = x; lp.z = z; lp.y = Math.max(J[2] + SIM.JEEP.seatY, SIM.camFloor(S.T, x, z)); lp.mv = Math.abs(J[7]); lp.stand = -1; } }
+      document.body.classList.toggle('driving', !!J && S.seat === 0); $('#drive').classList.toggle('hidden', !(J && S.seat === 0)); if (!J) { S.gas = S.brake = false; } }
+    if (S.myJ) AU.engine(Math.min(1, Math.abs(S.myJ[7]) / SIM.JEEP.maxV * .8 + (S.drvIn && S.drvIn.th ? .2 : 0))); else if (S.engOn) AU.engine(null); S.engOn = !!S.myJ;
+    WR.syncJeeps(S.jr, dt, S.myJ && S.seat === 0 && S.drvIn ? { id: S.myJ[0], st: S.drvIn.st } : null);
     WR.syncDinos(S.rows, dt, S.t); if (S.mode !== 'solo') WR.syncPlayers(S.pl.map(p => Object.assign({ name: pname(p.id), color: PCOL[S.players.findIndex(q => q.id === p.id) % 4] }, p)), S.me, rdt);
     // tension music + footsteps
     let ten = 0; for (const r of S.rows) { if (r[6] === 3 || r[6] === 4 || r[6] === 7) ten = Math.max(ten, r[8] & 2 ? 1 : .8); if (r[8] & 2 && r[6] !== 5) ten = Math.max(ten, .6); if (r[6] === 9) ten = Math.max(ten, .45); } AU.tension += (ten - AU.tension) * Math.min(1, rdt * .8);
@@ -243,8 +267,11 @@
     if (tl > 0) tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', tl > 0 && left < 20);
     $('#hpFill').style.width = Math.max(0, S.hp) + '%'; $('#hpTxt').textContent = Math.max(0, Math.round(S.hp)); $('#hpFill').className = S.hp < 30 ? 'low' : '';
     $('#staFill').style.width = lp.sta + '%'; $('#bSprint').classList.toggle('on', !!S.sprint); $('#bCrouch').classList.toggle('on', !!S.crouch);
-    S.cbT = (S.cbT || 0) - raw; if (S.cbT <= 0) { S.cbT = .25; const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', !inSt && ns < 0); cb.textContent = inSt ? 'Climb down' : 'Climb stand';
-      $('#hStance').textContent = inSt ? 'IN STAND' : (lp.hide ? 'IN HIDE · concealed' : (S.crouch ? 'CROUCHED · quiet' : (lp.sprint ? 'SPRINTING · loud' : ''))); }
+    S.cbT = (S.cbT || 0) - raw; if (S.cbT <= 0) { S.cbT = .25; const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', (!inSt && ns < 0) || !!S.myJ);
+      { const bj = $('#bJeep'), bs = $('#bSeat'); let near = false; if (!S.myJ && !inSt) for (const r of S.jr || []) if (r[10] > 0 && (r[8] < 0 || r[9] < 0) && Math.hypot(r[1] - lp.x, r[3] - lp.z) < SIM.JEEP.enterR) near = true;
+        bj.classList.toggle('hidden', !S.myJ && !near); bj.textContent = S.myJ ? 'Exit jeep' : 'Enter jeep'; bs.classList.toggle('hidden', !(S.myJ && (S.seat === 0 ? S.myJ[9] < 0 : S.myJ[8] < 0))); bs.textContent = S.seat === 0 ? 'Gunner seat' : 'Drive';
+        if (S.myJ) $('#hStance').textContent = (S.seat === 0 ? 'DRIVING' : 'GUNNER SEAT') + ` · ${Math.round(Math.abs(S.myJ[7]) * 3.6)} km/h · jeep ${Math.max(0, Math.round(S.myJ[10] / SIM.JEEP.hp * 100))}%`; } cb.textContent = inSt ? 'Climb down' : 'Climb stand';
+      if (!S.myJ) $('#hStance').textContent = inSt ? 'IN STAND' : (lp.hide ? 'IN HIDE · concealed' : (S.crouch ? 'CROUCHED · quiet' : (lp.sprint ? 'SPRINTING · loud' : ''))); }
     if (S.hp > 0 && S.hp < 30) { S.beatT -= rdt; if (S.beatT <= 0) { S.beatT = 1; AU.heartbeat(); } }
     const rb = $('#reloadBar'); if (w.reloadT > 0) { rb.classList.remove('hidden'); rb.firstChild.style.width = (100 * (1 - w.reloadT / w.relTot)) + '%'; } else rb.classList.add('hidden');
     if (S.scoped) $('#zoomTxt').textContent = zoomX().toFixed(1) + 'x';
