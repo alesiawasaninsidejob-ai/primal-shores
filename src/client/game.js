@@ -233,8 +233,9 @@
     // camera
     const sw = swayOff(); let shx = 0, shy = 0; if (S.shake > 0) { S.shake -= rdt; shx = (Math.random() - .5) * S.shake * .04; shy = (Math.random() - .5) * S.shake * .04; }
     const bob = lp.mv > .3 && !S.scoped ? Math.sin(S.t * (lp.sprint ? 13 : 9)) * Math.min(.05, lp.mv * .008) : 0; S.eyeOff += ((S.down ? -1.2 : 0) - S.eyeOff) * Math.min(1, rdt * 6);
-    S.eyeY = S.eyeY == null ? lp.y : S.eyeY + (lp.y - S.eyeY) * Math.min(1, rdt * 12);
-    WR.setView({ x: lp.x, y: S.eyeY + S.eyeOff + bob, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov());
+    S.eyeY = S.eyeY == null || lp.y > S.eyeY ? lp.y : S.eyeY + (lp.y - S.eyeY) * Math.min(1, rdt * 12); // rise at once, ease only when dropping
+    const camY = lp.stand >= 0 ? S.eyeY + S.eyeOff + bob : Math.max(S.eyeY + S.eyeOff + bob, SIM.camFloor(S.T, lp.x, lp.z)); // never inside / under the ground or water
+    WR.setView({ x: lp.x, y: camY, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov());
     const w = S.loadout[S.cur]; WR.updateViewModel(rdt, S.t, !(S.scoped && w.W.zoom >= 2.2) && !S.down, w.reloadT > 0 ? 1 - w.reloadT / (w.relTot || 1) : 0, { speed: lp.mv, sprint: lp.sprint, crouch: lp.crouch }, S.scoped && w.W.zoom < 2.2); WR.updateFx(dt); WR.render();
     // HUD
     const left = Math.max(0, tl - tnow); S.timeLeft = left; const tEl = $('#hTimer'); tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', left < 20);

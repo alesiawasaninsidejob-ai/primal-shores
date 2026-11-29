@@ -4,8 +4,8 @@
   'use strict';
   const M = PS_MODELS, SIM = PS_SIM, D = PS_DATA, TX = PS_TEX;
   const QP = {
-    low: { pr: 1, aa: false, shadow: 0, shR: 0, grassR: 22, grassSp: 1.9, bushR: 60, treeNear: 0, treeFar: 300, fog: .0028, tStep: [8, 16], post: false, dino: 'low', nearChunk: 1 },
-    med: { pr: 1.5, aa: true, shadow: 1024, shR: 45, grassR: 38, grassSp: 1.45, bushR: 90, treeNear: 70, treeFar: 430, fog: .0019, tStep: [4, 8], post: false, dino: 'med', nearChunk: 1 },
+    low: { pr: 1, aa: false, shadow: 0, shR: 0, grassR: 22, grassSp: 1.9, bushR: 60, treeNear: 0, treeFar: 300, fog: .0028, tStep: [2, 16], post: false, dino: 'low', nearChunk: 1 },
+    med: { pr: 1.5, aa: true, shadow: 1024, shR: 45, grassR: 38, grassSp: 1.45, bushR: 90, treeNear: 70, treeFar: 430, fog: .0019, tStep: [2, 8], post: false, dino: 'med', nearChunk: 1 },
     high: { pr: 2, aa: true, shadow: 2048, shR: 70, grassR: 60, grassSp: 1.1, bushR: 120, treeNear: 110, treeFar: 540, fog: .0016, tStep: [2, 8], post: true, dino: 'high', nearChunk: 2 } };
   let renderer, scene, camera, vmScene, vmRoot, vm = null, env = null, sun, hemi, vmSun, flash, skyMat, skyScene, envTex = null, pmrem = null;
   const views = new Map(), others = new Map(); let xrayOn = false, quality = 'med', Q = QP.med;
@@ -99,7 +99,7 @@
       chunks.push({ cx, cz, x: -T.half + (cx + .5) * CH, z: -T.half + (cz + .5) * CH, far, near: null, nearStep: 0, mid: null, midStep: 0 }); } }
   function updateTerrainLOD(cam) { let made = 0; const [nS, mS] = Q.tStep;
     for (const c of chunks) { const d = Math.max(Math.abs(cam.x - c.x), Math.abs(cam.z - c.z)) / CH; const wantNear = d < .5 + Q.nearChunk * .6, wantMid = !wantNear && d < 3;
-      if (wantNear && (!c.near || c.nearStep !== nS) && made < 2) { if (c.near) { env.remove(c.near); c.near.geometry.dispose(); } c.near = new THREE.Mesh(chunkGeo(W.T, c.cx, c.cz, nS, W.region), terMat); c.near.receiveShadow = true; c.nearStep = nS; env.add(c.near); made++; }
+      if (wantNear && (!c.near || c.nearStep !== nS) && (made < 2 || d < .85)) { if (c.near) { env.remove(c.near); c.near.geometry.dispose(); } c.near = new THREE.Mesh(chunkGeo(W.T, c.cx, c.cz, nS, W.region), terMat); c.near.receiveShadow = true; c.nearStep = nS; env.add(c.near); made++; }
       if (wantMid && (!c.mid || c.midStep !== mS) && made < 3) { if (c.mid) { env.remove(c.mid); c.mid.geometry.dispose(); } c.mid = new THREE.Mesh(chunkGeo(W.T, c.cx, c.cz, mS, W.region), terMat); c.mid.receiveShadow = true; c.midStep = mS; env.add(c.mid); made++; }
       const useNear = wantNear && c.near, useMid = !useNear && (wantMid || wantNear) && c.mid;
       if (c.near) c.near.visible = !!useNear; if (c.mid) c.mid.visible = !!useMid; c.far.visible = !useNear && !useMid;
@@ -150,7 +150,7 @@
       near.castShadow = true; near.receiveShadow = true; if (!isRock && (+key === 0)) near.customDepthMaterial = lfDepth; far.receiveShadow = false; if (!isRock && (+key === 2 || +key === 4)) near.customDepthMaterial = frDepth;
       [near, far].forEach(m => { m.count = 0; m.frustumCulled = false; env.add(m); });
       trees.kinds.push({ key, near, far, items: trees.list.filter(o => (o.t === 1 ? 'r' : String(o.k)) === key).map(o => { const mt = new THREE.Matrix4(); const sy = o.t === 1 ? o.s * .9 : o.s * (.9 + (o.rot % 1) * .25);
-          mt.compose(new THREE.Vector3(o.x, o.y - (o.t === 1 ? o.s * .3 : .15), o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.t === 1 ? (o.rot % .4) : 0, o.rot, 0)), new THREE.Vector3(o.s, sy, o.s * (o.t === 1 ? .8 + (o.rot % .5) : 1))); return { o, mt }; }) }); }
+          mt.compose(new THREE.Vector3(o.x, o.y - (o.t === 1 ? o.s * .3 : .15), o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.t === 1 ? (o.rot % .06) : 0, o.rot, 0)), o.t === 1 ? new THREE.Vector3(o.r * .76, sy, o.r * .76 * (.8 + (o.rot % .2))) : new THREE.Vector3(o.s, sy, o.s)); return { o, mt }; }) }); }
     // ground cover: grass clumps and ferns / bushes, regenerated around the camera
     const gCol = new THREE.Color(R.id === 'frost' ? 0xb8b8a0 : pal.grass2), dry = R.id === 'ash' || R.id === 'titan' || R.id === 'frost';
     const gM = windMat(new THREE.MeshLambertMaterial({ color: new THREE.Color(pal.grass).lerp(gCol, .35).multiplyScalar(.8), map: TX.grassBlades(0xffffff, dry), alphaTest: .42, side: THREE.DoubleSide, vertexColors: true }), .09, { fade: 1 });
