@@ -28,7 +28,11 @@
   const wIcon = (cls) => `<svg viewBox="0 0 56 32" class="wicon"><path d="${ICON[cls]}" fill="currentColor" stroke="currentColor" stroke-width="${cls === 'bow' ? 2 : 0}" fill-opacity="${cls === 'bow' ? 0 : 1}"/></svg>`;
   const TYPE_IC = { kill: '🎯', trophy: '🏆', cull: '🦴', survival: '🛡', boss: '💀' };
   // ---------- title ----------
-  RENDER.title = () => { menuScene(bestRegion()); dailyCheck(); };
+  RENDER.title = () => { menuScene(bestRegion()); dailyCheck(); updUnlockBtn(); };
+  // optional shortcut: give this save every weapon (levels / prices skipped); upgrades stay purchasable
+  function allGunsOwned() { return Object.keys(D.WEAPONS).every(id => save.weapons[id]); }
+  function unlockAllGuns() { for (const id of Object.keys(D.WEAPONS)) if (!save.weapons[id]) save.weapons[id] = { lv: {} }; save.allGuns = true; persist(); updUnlockBtn(); AU.coin(); toast('All guns unlocked — check the Armory', 'gold'); }
+  function updUnlockBtn() { const b = $('#unlockGuns'); if (!b) return; const done = allGunsOwned(); b.disabled = done; b.classList.toggle('done', done); b.textContent = done ? '✓ All guns unlocked' : '🔓 Unlock all guns'; }
   function bestRegion() { const i = D.REGIONS.findIndex(R => D.HUNTS.some(h => h.region === R.id && !(save.hunts[h.id] && save.hunts[h.id].done))); return i < 0 ? D.REGIONS.length - 1 : i; } // first region with hunts left to do
   function dailyCheck() { const d = new Date().toDateString(); if (save.daily === d) return; save.daily = d; const c = 500 + level() * 250; save.cash += c; save.amber += 3; persist(); topbar(); setTimeout(() => modal(`<h2>Daily Supply Drop</h2><p>Welcome back, ${esc(save.name)}!</p><p class="big">${money(c)} &nbsp; <i class="amb"></i>3</p>`), 400); }
   // ---------- map ----------
@@ -249,8 +253,11 @@
   function boot() { load(); if (!save.settings.qChosen) save.settings.quality = 'auto'; WR.detected = WR.detectQuality(); WR.init($('#gl'), save.settings.quality === 'auto' ? WR.detected : save.settings.quality); AU.setVol(save.settings.music, save.settings.sfx);
     document.addEventListener('pointerdown', function first() { AU.init(); if (!G.active) AU.setMode('menu'); document.removeEventListener('pointerdown', first); });
     $('#s-title').innerHTML = `<div class="logo"><div class="t1">PRIMAL</div><div class="t2">SHORES</div><div class="t3">Big-game dinosaur hunting</div></div>
-      <div class="menu"><button class="btn big" data-go="map">HUNT</button><button class="btn" data-go="mp">MULTIPLAYER</button><button class="btn" data-go="armory">ARMORY</button><button class="btn" data-go="lodge">TROPHY LODGE</button><button class="btn" data-go="store">OUTFITTER</button><button class="btn ghost" data-go="settings">SETTINGS</button>${G.fullscreenOk() ? '<button class="btn ghost sm" id="tFs">⛶ Fullscreen landscape</button>' : ''}</div><div class="ver">v1.0 · offline single-player · online rooms</div>`;
+      <div class="menu"><button class="btn big" data-go="map">HUNT</button><button class="btn" data-go="mp">MULTIPLAYER</button><button class="btn" data-go="armory">ARMORY</button><button class="btn" data-go="lodge">TROPHY LODGE</button><button class="btn" data-go="store">OUTFITTER</button><button class="btn ghost" data-go="settings">SETTINGS</button><button class="btn ghost unlock" id="unlockGuns"></button>${G.fullscreenOk() ? '<button class="btn ghost sm" id="tFs">⛶ Fullscreen landscape</button>' : ''}</div><div class="ver">v2.2 · offline single-player · online rooms</div>`;
     const tfs = $('#tFs'); if (tfs) tfs.onclick = () => G.toggleFullscreen();
+    updUnlockBtn(); $('#unlockGuns').onclick = () => { if (allGunsOwned()) return; AU.ui();
+      modal(`<h2>Unlock all guns?</h2><p>Every weapon in the armory, including the amber and premium ones, is added to your save for free. Upgrades are still bought with cash / amber. This can't be undone.</p>`,
+        [{ t: 'Unlock all', cls: 'big', fn: unlockAllGuns }, { t: 'Cancel', cls: 'ghost' }]); };
     mapRegion = bestRegion(); show('title'); G.startLoop();
     window.__ps = { get save() { return save; }, set save(v) { save = v; persist(); }, show, startSolo, G, NET, results: () => lastRes, persist };
   }

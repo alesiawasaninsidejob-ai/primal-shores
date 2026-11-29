@@ -184,3 +184,6 @@ input[type=range]{accent-color:#e8b04a}
 .pedal.gas{width:86px;height:118px;background:linear-gradient(#3e8a3a,#24561f);font-size:18px}.pedal.brake{width:86px;height:78px;background:linear-gradient(#8a3a32,#55201b);font-size:14px}
 .pedal.on{filter:brightness(1.35);transform:scale(.96)}
 body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mrow{display:none}
+
+.menu .btn.unlock{font-size:12px;padding:9px 12px;border-style:dashed;color:var(--gold2)}.menu .btn.unlock.done{opacity:.55;border-style:solid;color:var(--dim);cursor:default}
+@media (orientation:landscape) and (max-height:500px){.menu .btn{padding:6px;margin:3px 0;font-size:13px}.menu .btn.big{padding:8px}.menu .btn.unlock{padding:5px;font-size:11px}}
