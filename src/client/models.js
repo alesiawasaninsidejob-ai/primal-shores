@@ -94,7 +94,7 @@
     // x-ray hit spheres
     const xr = new THREE.Group(); xr.visible = false; const sg = new THREE.IcosahedronGeometry(1, 1);
     for (const hb of B.hits) { if (hb.p === 'body' || hb.p === 'tail') continue; const m = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: PART_COL[hb.p] || 0xffffff, transparent: true, opacity: hb.p === 'head' || hb.p === 'heart' ? .85 : .35, depthTest: false, depthWrite: false }));
-      m.position.set(hb.x, hb.y, hb.z); m.scale.setScalar(hb.r); m.renderOrder = 10; xr.add(m); }
+      m.position.set(hb.x, hb.y, hb.z); m.scale.setScalar(hb.r * (hb.p === 'head' || hb.p === 'heart' ? 1.15 : 1)); m.renderOrder = 10; xr.add(m); }
     const ghost = new THREE.Mesh(gp.front, new THREE.MeshBasicMaterial({ color: 0x60ffb0, transparent: true, opacity: .18, depthTest: false, depthWrite: false, wireframe: true })); ghost.renderOrder = 9; xr.add(ghost);
     root.add(xr);
     return { root, bodyG, tailP, legs, arms, wings, xr, B, H: B.H, phase: Math.random() * 6 };
