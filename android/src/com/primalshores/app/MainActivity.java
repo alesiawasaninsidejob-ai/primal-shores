@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(true);
-        s.setUserAgentString(s.getUserAgentString() + " PrimalShoresApp/2.0");
+        s.setUserAgentString(s.getUserAgentString() + " PrimalShoresApp/2.1");
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new LogChrome());
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);

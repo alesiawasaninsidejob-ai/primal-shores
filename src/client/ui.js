@@ -29,7 +29,7 @@
   const TYPE_IC = { kill: '🎯', trophy: '🏆', cull: '🦴', survival: '🛡', boss: '💀' };
   // ---------- title ----------
   RENDER.title = () => { menuScene(bestRegion()); dailyCheck(); };
-  function bestRegion() { let r = 0; D.REGIONS.forEach((R, i) => { if (regionOpen(i)) r = i; }); return r; }
+  function bestRegion() { const i = D.REGIONS.findIndex(R => D.HUNTS.some(h => h.region === R.id && !(save.hunts[h.id] && save.hunts[h.id].done))); return i < 0 ? D.REGIONS.length - 1 : i; } // first region with hunts left to do
   function dailyCheck() { const d = new Date().toDateString(); if (save.daily === d) return; save.daily = d; const c = 500 + level() * 250; save.cash += c; save.amber += 3; persist(); topbar(); setTimeout(() => modal(`<h2>Daily Supply Drop</h2><p>Welcome back, ${esc(save.name)}!</p><p class="big">${money(c)} &nbsp; <i class="amb"></i>3</p>`), 400); }
   // ---------- map ----------
   let mapRegion = 0;
