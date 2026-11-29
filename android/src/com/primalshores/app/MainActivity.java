@@ -6,6 +6,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.util.Log;
+import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -14,6 +16,10 @@ import android.webkit.WebViewClient;
 // Thin WebView shell: the whole game (offline single-player) is bundled in assets/index.html;
 // multiplayer connects to https://primal-shores.onrender.com from inside the page.
 public class MainActivity extends Activity {
+    // forwards page console messages to logcat (tag PrimalShores)
+    static class LogChrome extends WebChromeClient {
+        @Override public boolean onConsoleMessage(ConsoleMessage m) { Log.i("PrimalShores", m.messageLevel() + " " + m.message() + " @" + m.sourceId() + ":" + m.lineNumber()); return true; }
+    }
     private WebView web;
 
     @Override
@@ -31,7 +37,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setUserAgentString(s.getUserAgentString() + " PrimalShoresApp/2.0");
         web.setWebViewClient(new WebViewClient());
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new LogChrome());
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setContentView(web);
         immersive();
