@@ -8,7 +8,7 @@ with sync_playwright() as p:
         pg.evaluate("document.querySelector('#modal').classList.add('hidden')")
         pg.add_script_tag(path='/workspace/dino-game/tests/autoaim.js')
         pg.evaluate("__ps.startSolo('a8')"); time.sleep(1)
-        pg.evaluate("""(() => { const m = __ps.G.S.match; m.dinos.forEach(d => { if (!d.boss) { d.st = 'dead'; d.hp = 0; } }); m.bossT = .1; m.players[1].hp = 1e6; })()""")
+        pg.evaluate("""(() => { const m = __ps.G.S.match; m.dinos.forEach(d => { if (!d.boss) { d.st = 'dead'; d.hp = 0; } }); m.bossT = .1; })()""")
         time.sleep(2.5)
         pg.evaluate("""(() => { __ps.G.autoAim = (S) => { const bd = S.rows.find(r => r[8] & 2); if (!bd) return; S.rows = [bd]; window.__autoAim(S); S.firing = false; S.zoomF = .25; S.pitch -= 0.004; }; })()""")
         time.sleep(1.5); pg.screenshot(path=f'/workspace/dino-game/screenshots/boss_scope_{n}.png')
