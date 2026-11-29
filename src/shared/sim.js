@@ -16,6 +16,7 @@
   // ---------- Terrain ----------
   const T_SIZE = 640, T_STEP = 2.5, T_N = Math.round(T_SIZE / T_STEP) + 1, T_HALF = T_SIZE / 2;
   const STANDS = [[0, 0], [-22, 8], [22, 8]];
+  const WATER = 2.6; // water surface height (terrain heights include +4 offset)
   const terrainCache = {};
   function terrain(seed) {
     if (terrainCache[seed]) return terrainCache[seed];
@@ -144,7 +145,7 @@
     alivePlayers() { return Object.values(this.players).filter(p => !p.down); }
     emit(e) { this.events.push(e); }
     makeTrophy(dn) { dn.trophy = 1; dn.size = 1.28; dn.kg = Math.round(SPECIES[dn.sp].kg[1] * (1.12 + this.rng() * .15)); dn.maxhp = dn.hp = SPECIES[dn.sp].hp * 1.6 * (this.hpScale || 1); }
-    landPoint(minR, maxR) { for (let k = 0; k < 60; k++) { const a = this.rng() * Math.PI * 2, r = minR + this.rng() * (maxR - minR), x = Math.cos(a) * r, z = Math.sin(a) * r; if (this.T.h(x, z) > 1.5) return [x, z]; } return [minR, 0]; }
+    landPoint(minR, maxR) { for (let k = 0; k < 60; k++) { const a = this.rng() * Math.PI * 2, r = minR + this.rng() * (maxR - minR), x = Math.cos(a) * r, z = Math.sin(a) * r; if (this.T.h(x, z) > WATER + .8) return [x, z]; } return [minR, 0]; }
     spawn(sp, o) {
       const S = SPECIES[sp], [x, z] = o.at || this.landPoint(o.minR || 95, o.maxR || 230), size = o.size || (.88 + this.rng() * .24);
       const dn = { id: this.nid++, sp, x, z, y: this.T.h(x, z), h: this.rng() * 6.283, v: 0, st: 'graze', hp: 0, maxhp: 0, size, trophy: 0, boss: 0,
@@ -282,7 +283,7 @@
     turnMove(dn, want, v, dt, rate, fly) {
       let da = ((want - dn.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; dn.h += Math.max(-rate * dt, Math.min(rate * dt, da)); dn.v = v;
       if (!v) return; let nx = dn.x + Math.cos(dn.h) * v * dt, nz = dn.z + Math.sin(dn.h) * v * dt;
-      if (!fly) { const ah = this.T.h(dn.x + Math.cos(dn.h) * 8, dn.z + Math.sin(dn.h) * 8); if (ah < 1 && dn.st !== 'flee') { dn.h += rate * dt * 2; dn.wander = Math.atan2(-dn.z, -dn.x); } if (this.T.h(nx, nz) < .2 && dn.st !== 'flee') return; }
+      if (!fly) { const ah = this.T.h(dn.x + Math.cos(dn.h) * 8, dn.z + Math.sin(dn.h) * 8); if (ah < WATER + .4 && dn.st !== 'flee') { dn.h += rate * dt * 2; dn.wander = Math.atan2(-dn.z, -dn.x); } if (this.T.h(nx, nz) < WATER - .6 && dn.st !== 'flee') return; }
       // don't walk into the stands
       for (const st of this.T.stands) { const d = Math.hypot(nx - st.x, nz - st.z); if (d < 3.5 + body(dn.sp, dn.size).H * .4 && !fly) return; }
       const r = Math.hypot(nx, nz); if (r > 312) { if (dn.st === 'flee') { dn.st = 'gone'; return; } return; }
@@ -293,6 +294,6 @@
       p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length]), g: this.goals.map(g => g.have) }; }
     drainEvents() { const e = this.events; this.events = []; return e; }
   }
-  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, spreadDirs, partMult, Match, ST, SP_IDS, huntById, STANDS, T_HALF };
+  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, spreadDirs, partMult, Match, ST, SP_IDS, huntById, STANDS, T_HALF, WATER };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PS_SIM = api;
 })(typeof self !== 'undefined' ? self : this);
