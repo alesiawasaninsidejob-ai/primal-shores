@@ -127,7 +127,7 @@
           if (uFade > 0.) { float dc = distance(ip.xz, cameraPosition.xz); transformed *= 1. - smoothstep(uFade * .7, uFade, dc); }`);
       // foliage: keep the authored (sky-facing / canopy-radial) normal on both sides of a card, so back faces are never lit as if facing the ground
       if (base.side === THREE.DoubleSide) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal = normal * faceDirection;', ''))
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * .07;'); };
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * .04;'); };
     if (base.alphaTest && Q.aa) base.alphaToCoverage = true;
     return base; }
   let trees = null, grass = null, bushes = null, treeKey = '', grassKey = '';
@@ -135,7 +135,7 @@
     const leafCol = new THREE.Color(pal.tree), frCol = new THREE.Color(pal.tree).offsetHSL(.03, .05, .06);
     const barkM = new THREE.MeshStandardMaterial({ map: TX.bark(TREE_COL.bark), normalMap: TX.barkNormal(), roughness: .9, vertexColors: true });
     const deadM = new THREE.MeshStandardMaterial({ map: TX.bark(TREE_COL.dead), normalMap: TX.barkNormal(), roughness: .95, vertexColors: true });
-    const leafM = windMat(new THREE.MeshStandardMaterial({ color: leafCol, map: TX.leafCluster(), alphaTest: .45, side: THREE.DoubleSide, roughness: .78, vertexColors: true }), .0016);
+    const leafM = windMat(new THREE.MeshStandardMaterial({ color: leafCol, map: TX.leafCluster(), alphaTest: .45, side: THREE.DoubleSide, roughness: .9, envMapIntensity: .35, vertexColors: true }), .0016);
     const frM = windMat(new THREE.MeshStandardMaterial({ color: frCol, map: TX.frond(0xffffff), alphaTest: .45, side: THREE.DoubleSide, roughness: .75, vertexColors: true }), .004);
     const frDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: TX.frond(0xffffff), alphaTest: .45 });
     const lfDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: TX.leafCluster(), alphaTest: .45 });
@@ -153,11 +153,11 @@
           mt.compose(new THREE.Vector3(o.x, o.y - (o.t === 1 ? o.s * .3 : .15), o.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.t === 1 ? (o.rot % .4) : 0, o.rot, 0)), new THREE.Vector3(o.s, sy, o.s * (o.t === 1 ? .8 + (o.rot % .5) : 1))); return { o, mt }; }) }); }
     // ground cover: grass clumps and ferns / bushes, regenerated around the camera
     const gCol = new THREE.Color(R.id === 'frost' ? 0xb8b8a0 : pal.grass2), dry = R.id === 'ash' || R.id === 'titan' || R.id === 'frost';
-    const gM = windMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.grass).lerp(gCol, .5).multiplyScalar(1.05), map: TX.grassBlades(0xffffff, dry), alphaTest: .42, side: THREE.DoubleSide, roughness: .95, vertexColors: true }), .09, { fade: 1 });
+    const gM = windMat(new THREE.MeshLambertMaterial({ color: new THREE.Color(pal.grass).lerp(gCol, .35).multiplyScalar(.8), map: TX.grassBlades(0xffffff, dry), alphaTest: .42, side: THREE.DoubleSide, vertexColors: true }), .09, { fade: 1 });
     grass = new THREE.InstancedMesh(M.grassGeo(), gM, 9000); grass.count = 0; grass.frustumCulled = false; grass.receiveShadow = true; env.add(grass); grass.mat = gM;
     grass.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(9000 * 3), 3);
-    const fernM = windMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.tree).offsetHSL(.02, .05, .08), map: TX.frond(0xffffff), alphaTest: .45, side: THREE.DoubleSide, roughness: .8, vertexColors: true }), .05, { fade: 1 });
-    const bushM = windMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.tree).offsetHSL(0, 0, .04), map: TX.leafCluster(), alphaTest: .45, side: THREE.DoubleSide, roughness: .82, vertexColors: true }), .02, { fade: 1 });
+    const fernM = windMat(new THREE.MeshLambertMaterial({ color: new THREE.Color(pal.tree).offsetHSL(.02, .05, .08), map: TX.frond(0xffffff), alphaTest: .45, side: THREE.DoubleSide, vertexColors: true }), .05, { fade: 1 });
+    const bushM = windMat(new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.tree).offsetHSL(0, 0, .04), map: TX.leafCluster(), alphaTest: .45, side: THREE.DoubleSide, roughness: .9, envMapIntensity: .35, vertexColors: true }), .02, { fade: 1 });
     bushes = [new THREE.InstancedMesh(M.fernGeo(3), fernM, 1500), new THREE.InstancedMesh(M.bushGeo(4), bushM, 900)]; bushes.forEach(b => { b.count = 0; b.frustumCulled = false; b.castShadow = quality === 'high'; b.receiveShadow = true; env.add(b); });
     treeKey = grassKey = ''; }
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -208,7 +208,7 @@
     const R = D.REGIONS[regionIdx] || D.REGIONS[0], pal = R.pal, T = SIM.terrain(seed % 100000, regionIdx); env = new THREE.Group(); scene.add(env); W.T = T; W.region = R;
     const { sky, sunDir } = makeSky(R); env.add(sky); W.sunDir = sunDir;
     if (envTex) envTex.dispose(); skyScene = new THREE.Scene(); const sky2 = new THREE.Mesh(sky.geometry, skyMat); skyScene.add(sky2); envTex = pmrem.fromScene(skyScene, 0, .1, 4000).texture; scene.environment = envTex; vmScene.environment = envTex;
-    scene.fog = new THREE.FogExp2(new THREE.Color(pal.fog), Q.fog); scene.background = null;
+    scene.fog = new THREE.FogExp2(new THREE.Color(pal.fog).lerp(new THREE.Color(pal.sky), .35), Q.fog); scene.background = null;
     sun.color.set(pal.sun); sun.intensity = R.time === 'red' ? 2.2 : (R.time === 'humid' ? 2.2 : 2.7); scene.environmentIntensity = .7; hemi.color.set(pal.sky); hemi.groundColor.set(new THREE.Color(pal.grass).multiplyScalar(.5)); vmSun.color.set(pal.sun);
     buildProps(T, R); buildTerrain(T, R); env.add(makeWater(T, R)); buildVegetation(T, R); return T; }
   // ---------- dinos ----------
