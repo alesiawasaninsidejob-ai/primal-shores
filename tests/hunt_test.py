@@ -22,6 +22,10 @@ with sync_playwright() as p:
         t0 = time.time(); shot_taken = False
         while time.time() - t0 < 240:
             time.sleep(1)
+            # like a player: tap the med kit button when health is low, adrenaline when a boss is close
+            hp = pg.evaluate("(() => __ps.G.active && __ps.G.S ? __ps.G.S.hp : 100)()")
+            if hp < 40 and pg.locator('[data-act=medkit]').is_visible(): pg.locator('[data-act=medkit]').tap()
+            elif hp < 70 and pg.locator('[data-act=adren]').is_visible(): pg.locator('[data-act=adren]').tap()
             st = pg.evaluate("(() => { const r = __ps.results(); return { active: __ps.G.active, res: r && r.res.hunt, win: r && r.r && r.r.win, aim: window.__aimInfo || null, kills: __ps.G.S ? __ps.G.S.kills : -1 } })()")
             if not shot_taken and st['active'] and st['kills'] >= 1 and hid == hunts[0]:
                 pg.screenshot(path=f'{SHOTS}/hunt_scoped_{hid}.png'); shot_taken = True
