@@ -161,6 +161,8 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
 @media (orientation:portrait){.hud-left{bottom:calc(150px + var(--safe-b))}.hud-bc{bottom:calc(8px + var(--safe-b));left:calc(8px + var(--safe-l));transform:none;width:44vw}.fire{width:96px;height:96px}#radar{width:88px;height:88px}.hud-tc{top:calc(56px + var(--safe-t))}.hud-tc .timer{font-size:18px}}
 @media (orientation:landscape) and (max-height:500px){.hud-left{flex-direction:row;bottom:calc(12px + var(--safe-b));gap:8px}.hud-right{bottom:calc(8px + var(--safe-b))}.zoomwrap input{height:110px}.hud-bc{bottom:calc(14px + var(--safe-b));width:24vw}.ibtn{width:44px;height:44px}.fire{width:84px;height:84px}.hud-right{flex-direction:column}}
 @media (max-width:600px){.screen{padding-top:calc(92px + var(--safe-t))}.hdr{top:calc(46px + var(--safe-t))}#s-title{padding-top:calc(60px + var(--safe-t))}}
+
+input[type=range]{accent-color:#e8b04a}
 </style>
 </head><body>
 <canvas id="gl"></canvas>
@@ -505,11 +507,12 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
       this.alarm(p.x, p.z, W.noise, pid);
       const dirs = spreadDirs(d, W.pel || 1, W.spr || 0, sh.s | 0);
       if (W.spd) { for (const dd of dirs) this.proj.push({ x: o[0], y: o[1], z: o[2], vx: dd[0] * W.spd, vy: dd[1] * W.spd, vz: dd[2] * W.spd, W, pid, life: 6 }); return true; }
-      let anyHit = false; const per = {};
+      let anyHit = false; const per = {}; const saved = this.rewind(sh.vt);
       for (const dd of dirs) { const r = this.trace(o, dd, 600); if (r.dn) { const k = r.dn.id; (per[k] = per[k] || { dn: r.dn, dmg: 0, part: r.part, m: 0, t: r.t, pt: r.pt });
           let dmg = W.dmg * partMult(r.dn.sp, r.part); if (W.range && r.t > W.range) dmg *= Math.max(.12, 1 - (r.t - W.range) / W.range);
           per[k].dmg += dmg; const m = partMult(r.dn.sp, r.part); if (m > per[k].m) { per[k].m = m; per[k].part = r.part; per[k].pt = r.pt; } anyHit = true; }
         else if (r.pt && dirs.length < 3) this.emit({ k: 'imp', pt: r.pt }); }
+      this.restore(saved);
       for (const k in per) this.damage(per[k].dn, per[k].dmg, per[k].part, pid, per[k].pt, W);
       if (anyHit) p.hits++;
       return true;
@@ -586,8 +589,16 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
         this.think(dn, dt);
         if (dn.st === 'gone') { this.dinos.splice(i, 1); if (this.hunt.t !== 'survival' && !dn.boss) this.respawnQ.push({ sp: dn.sp, at: this.t + 4, trophy: dn.trophy }); this.emit({ k: 'escape', id: dn.id, sp: dn.sp, trophy: dn.trophy }); }
       }
+      for (const dn of this.dinos) { if (!dn.hist) dn.hist = []; dn.hist.push([this.t, dn.x, dn.y, dn.z, dn.h, dn.alt || 0]); if (dn.hist.length > 14) dn.hist.shift(); }
       this.checkEnd();
     }
+    // lag compensation: temporarily move dinos to where a client saw them at match time vt
+    rewind(vt) { const saved = []; if (!(vt > 0) || vt >= this.t) return saved; vt = Math.max(this.t - .6, vt);
+      for (const dn of this.dinos) { const h = dn.hist; if (!h || h.length < 2 || dn.st === 'dead') continue; let a = null, b = null; for (let i = h.length - 1; i > 0; i--) if (h[i - 1][0] <= vt) { a = h[i - 1]; b = h[i]; break; } if (!a) { a = b = h[0]; }
+        const f = b[0] > a[0] ? Math.min(1, (vt - a[0]) / (b[0] - a[0])) : 0; let dh = b[4] - a[4]; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI;
+        saved.push([dn, dn.x, dn.y, dn.z, dn.h, dn.alt]); dn.x = a[1] + (b[1] - a[1]) * f; dn.y = a[2] + (b[2] - a[2]) * f; dn.z = a[3] + (b[3] - a[3]) * f; dn.h = a[4] + dh * f; dn.alt = a[5] + (b[5] - a[5]) * f; }
+      return saved; }
+    restore(saved) { for (const [dn, x, y, z, h, alt] of saved) { dn.x = x; dn.y = y; dn.z = z; dn.h = h; dn.alt = alt; } }
     think(dn, dt) {
       const S = SPECIES[dn.sp], T = this.T, b = body(dn.sp, dn.size); let beh = S.beh; if (dn.aggro && beh !== 'flyer') beh = 'aggressive';
       if (dn.alarm > 0) dn.alarm -= dt; dn.timer -= dt; if (dn.atkT > 0) dn.atkT -= dt;
@@ -968,7 +979,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
   const FX_N = 400;
   function initFx() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FX_N * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(FX_N * 3), 3));
-    fxPts = new THREE.Points(g, new THREE.PointsMaterial({ size: .35, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: .95 })); fxPts.frustumCulled = false; scene.add(fxPts);
+    fxPts = new THREE.Points(g, new THREE.PointsMaterial({ size: .22, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: .95 })); fxPts.frustumCulled = false; scene.add(fxPts);
     for (let i = 0; i < FX_N; i++) fxData.push({ life: 0, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, g: 9 });
   }
   let fxI = 0;
@@ -1138,7 +1149,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
     if (!W.auto && !S.fireEdge) return; S.fireEdge = false;
     w.ammo--; S.nextShot = S.t + 1 / W.rate; const d = aimDir(), seed = (Math.random() * 2147483647) | 0, st = S.T.stands[S.stand], o = [st.x, st.y, st.z];
     S.stats.shots++;
-    if (S.match) S.match.shoot(S.me, { w: w.id, lv: w.lv, d, s: seed }); else S.net.send({ t: 'shot', w: w.id, lv: w.lv, d: d.map(v => +v.toFixed(5)), s: seed });
+    if (S.match) S.match.shoot(S.me, { w: w.id, lv: w.lv, d, s: seed }); else S.net.send({ t: 'shot', w: w.id, lv: w.lv, d: d.map(v => +v.toFixed(5)), s: seed, vt: +(S.viewT || 0).toFixed(3) });
     // local feedback
     AU.shot(W.cls); WR.muzzle(); S.recoil += (W.cls === 'sniper' ? .03 : (W.cls === 'heavy' ? .05 : (W.cls === 'shotgun' ? .04 : .008))) * (S.adrenT > 0 ? .4 : 1);
     if (W.spd) { SIM.spreadDirs(d, W.pel || 1, W.spr || 0, seed).forEach(dd => WR.projectile(o, dd, W)); if (W.cls === 'heavy') AU.rocket(); }
@@ -1200,7 +1211,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
   G.netEvents = (list) => { list.forEach(onEvent); };
   function interpRows() { const sn = S.snaps; if (!sn.length) return []; const rt = performance.now() - 110; let a = sn[0], b = sn[sn.length - 1];
     for (let i = sn.length - 1; i > 0; i--) if (sn[i - 1].at <= rt) { a = sn[i - 1]; b = sn[i]; break; }
-    if (a === b) return b.s.d; const f = Math.max(0, Math.min(1.2, (rt - a.at) / Math.max(1, b.at - a.at))); const am = new Map(a.s.d.map(r => [r[0], r]));
+    if (a === b) { S.viewT = b.s.t; return b.s.d; } const f = Math.max(0, Math.min(1.2, (rt - a.at) / Math.max(1, b.at - a.at))); S.viewT = a.s.t + (b.s.t - a.s.t) * f; const am = new Map(a.s.d.map(r => [r[0], r]));
     return b.s.d.map(r => { const p = am.get(r[0]); if (!p) return r; let dh = r[5] - p[5]; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI; const o = r.slice(); o[2] = p[2] + (r[2] - p[2]) * f; o[3] = p[3] + (r[3] - p[3]) * f; o[4] = p[4] + (r[4] - p[4]) * f; o[5] = p[5] + dh * f; return o; }); }
   // ---------- main loop ----------
   let last = 0, raf = 0;
@@ -1458,11 +1469,11 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
   NET.on('snap', (m) => { if (G.active && G.netMode) G.netSnap(m.s); });
   NET.on('ev', (m) => { if (G.active && G.netMode) G.netEvents(m.e); });
   NET.on('end', (m) => { const go = () => { G.netMode = false; $('#ui').classList.remove('hidden'); results(m.result, NET.id, m.board); };
-    if (G.active && G.netMode) { G.netEvents([{ k: 'end', result: m.result }]); const ov = G.S && G.S.onEnd; if (G.S) G.S.onEnd = () => go(); else go(); } else go(); });
+    if (G.active && G.netMode && G.S) { G.S.onEnd = () => go(); G.netEvents([{ k: 'end', result: m.result }]); } else go(); });
   RENDER.lobby = () => { if (!room) return show('mp'); const isHost = room.host === NET.id, h = SIM.huntById(room.hunt), mine = room.players.find(p => p.id === NET.id);
     $('#s-lobby').innerHTML = `<div class="hdr"><button class="back" id="lbLeave">‹</button><h1>Room <span class="code">${esc(room.code)}</span></h1></div><div class="mpgrid">
       <div class="card"><h3>${room.mode === 'coop' ? 'Co-op hunt' : 'Versus score race'}</h3><p><b>${esc(h.name)}</b> — ${D.REGIONS.find(r => r.id === h.region).name}</p><p class="dim">${esc(h.brief)}</p>
-       ${isHost ? `<label>Change hunt <select id="lbHunt">${D.HUNTS.filter(huntOpen).map(x => `<option value="${x.id}" ${x.id === room.hunt ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>` : ''}
+       ${isHost ? `<div class="seg"><button class="${room.mode === 'coop' ? 'on' : ''}" data-lm="coop">Co-op</button><button class="${room.mode === 'versus' ? 'on' : ''}" data-lm="versus">Versus</button></div><label>Change hunt <select id="lbHunt">${D.HUNTS.filter(huntOpen).map(x => `<option value="${x.id}" ${x.id === room.hunt ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>` : ''}
        <p class="dim">Share code <b>${esc(room.code)}</b> with friends. ${room.players.length}/4 hunters.</p></div>
       <div class="card"><h3>Hunters</h3><div class="plist">${room.players.map(p => `<div><i class="dot ${p.ready ? 'ok' : ''}"></i>${esc(p.name)}${p.id === room.host ? ' 👑' : ''}${p.id === NET.id ? ' (you)' : ''}<span>${p.ready ? 'Ready' : (p.inMatch ? 'In match' : 'Not ready')}</span></div>`).join('')}</div>
        <div class="btnrow"><button class="btn ${mine && mine.ready ? 'on' : ''}" id="lbReady">${mine && mine.ready ? 'Ready ✓' : 'Ready?'}</button>${isHost ? `<button class="btn big" id="lbStart">Start hunt</button>` : '<p class="dim">Waiting for the host to start…</p>'}</div></div>
@@ -1470,6 +1481,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
     $('#lbLeave').onclick = () => { AU.ui(); NET.send({ t: 'leave' }); room = null; show('mp'); };
     $('#lbReady').onclick = () => { AU.ui(); NET.send({ t: 'ready', on: !(mine && mine.ready) }); };
     const s = $('#lbStart'); if (s) s.onclick = () => { AU.ui(); NET.send({ t: 'start' }); };
+    $$('#s-lobby [data-lm]').forEach(b => b.onclick = () => { AU.ui(); NET.send({ t: 'mode', mode: b.dataset.lm }); });
     const hs = $('#lbHunt'); if (hs) hs.onchange = e => NET.send({ t: 'hunt', hunt: e.target.value });
   };
   // ---------- menu background scene ----------

@@ -211,11 +211,11 @@
   NET.on('snap', (m) => { if (G.active && G.netMode) G.netSnap(m.s); });
   NET.on('ev', (m) => { if (G.active && G.netMode) G.netEvents(m.e); });
   NET.on('end', (m) => { const go = () => { G.netMode = false; $('#ui').classList.remove('hidden'); results(m.result, NET.id, m.board); };
-    if (G.active && G.netMode) { G.netEvents([{ k: 'end', result: m.result }]); const ov = G.S && G.S.onEnd; if (G.S) G.S.onEnd = () => go(); else go(); } else go(); });
+    if (G.active && G.netMode && G.S) { G.S.onEnd = () => go(); G.netEvents([{ k: 'end', result: m.result }]); } else go(); });
   RENDER.lobby = () => { if (!room) return show('mp'); const isHost = room.host === NET.id, h = SIM.huntById(room.hunt), mine = room.players.find(p => p.id === NET.id);
     $('#s-lobby').innerHTML = `<div class="hdr"><button class="back" id="lbLeave">‹</button><h1>Room <span class="code">${esc(room.code)}</span></h1></div><div class="mpgrid">
       <div class="card"><h3>${room.mode === 'coop' ? 'Co-op hunt' : 'Versus score race'}</h3><p><b>${esc(h.name)}</b> — ${D.REGIONS.find(r => r.id === h.region).name}</p><p class="dim">${esc(h.brief)}</p>
-       ${isHost ? `<label>Change hunt <select id="lbHunt">${D.HUNTS.filter(huntOpen).map(x => `<option value="${x.id}" ${x.id === room.hunt ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>` : ''}
+       ${isHost ? `<div class="seg"><button class="${room.mode === 'coop' ? 'on' : ''}" data-lm="coop">Co-op</button><button class="${room.mode === 'versus' ? 'on' : ''}" data-lm="versus">Versus</button></div><label>Change hunt <select id="lbHunt">${D.HUNTS.filter(huntOpen).map(x => `<option value="${x.id}" ${x.id === room.hunt ? 'selected' : ''}>${x.name}</option>`).join('')}</select></label>` : ''}
        <p class="dim">Share code <b>${esc(room.code)}</b> with friends. ${room.players.length}/4 hunters.</p></div>
       <div class="card"><h3>Hunters</h3><div class="plist">${room.players.map(p => `<div><i class="dot ${p.ready ? 'ok' : ''}"></i>${esc(p.name)}${p.id === room.host ? ' 👑' : ''}${p.id === NET.id ? ' (you)' : ''}<span>${p.ready ? 'Ready' : (p.inMatch ? 'In match' : 'Not ready')}</span></div>`).join('')}</div>
        <div class="btnrow"><button class="btn ${mine && mine.ready ? 'on' : ''}" id="lbReady">${mine && mine.ready ? 'Ready ✓' : 'Ready?'}</button>${isHost ? `<button class="btn big" id="lbStart">Start hunt</button>` : '<p class="dim">Waiting for the host to start…</p>'}</div></div>
@@ -223,6 +223,7 @@
     $('#lbLeave').onclick = () => { AU.ui(); NET.send({ t: 'leave' }); room = null; show('mp'); };
     $('#lbReady').onclick = () => { AU.ui(); NET.send({ t: 'ready', on: !(mine && mine.ready) }); };
     const s = $('#lbStart'); if (s) s.onclick = () => { AU.ui(); NET.send({ t: 'start' }); };
+    $$('#s-lobby [data-lm]').forEach(b => b.onclick = () => { AU.ui(); NET.send({ t: 'mode', mode: b.dataset.lm }); });
     const hs = $('#lbHunt'); if (hs) hs.onchange = e => NET.send({ t: 'hunt', hunt: e.target.value });
   };
   // ---------- menu background scene ----------

@@ -89,7 +89,7 @@
   const FX_N = 400;
   function initFx() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FX_N * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(FX_N * 3), 3));
-    fxPts = new THREE.Points(g, new THREE.PointsMaterial({ size: .35, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: .95 })); fxPts.frustumCulled = false; scene.add(fxPts);
+    fxPts = new THREE.Points(g, new THREE.PointsMaterial({ size: .22, vertexColors: true, sizeAttenuation: true, transparent: true, opacity: .95 })); fxPts.frustumCulled = false; scene.add(fxPts);
     for (let i = 0; i < FX_N; i++) fxData.push({ life: 0, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, g: 9 });
   }
   let fxI = 0;

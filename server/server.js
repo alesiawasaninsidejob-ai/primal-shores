@@ -66,7 +66,7 @@ wss.on('connection', (ws) => {
       case 'aim': if (r && r.match && me && me.inMatch && fin(m.y) && fin(m.p)) r.match.setAim(c.id, { yaw: m.y, pitch: m.p, stand: (m.s | 0) % 3 }); break;
       case 'shot': if (r && r.match && me && me.inMatch && D.WEAPONS[m.w] && Array.isArray(m.d) && m.d.length === 3 && m.d.every(fin)) {
           const lv = {}; if (m.lv && typeof m.lv === 'object') for (const k of Object.keys(D.UPGRADES)) lv[k] = Math.max(0, Math.min(D.MAX_UP, m.lv[k] | 0));
-          r.match.shoot(c.id, { w: m.w, lv, d: m.d, s: m.s | 0 }); } break;
+          r.match.shoot(c.id, { w: m.w, lv, d: m.d, s: m.s | 0, vt: fin(m.vt) ? m.vt : 0 }); } break;
       case 'use': if (r && r.match && me && me.inMatch && (m.item === 'medkit' || m.item === 'adren')) { if (m.item === 'medkit') { if (r.match.t - me.lastMed < 3) return; me.lastMed = r.match.t; } r.match.useItem(c.id, m.item); } break;
       case 'leaveMatch': if (r && me && me.inMatch) { me.inMatch = false; if (r.match) { r.match.removePlayer(c.id); if (!Object.keys(r.match.players).length) r.match = null; } broadcastRoom(r); } break;
       case 'lobby': if (r) send(ws, roomView(r)); break;

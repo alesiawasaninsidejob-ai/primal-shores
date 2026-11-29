@@ -170,11 +170,12 @@
       this.alarm(p.x, p.z, W.noise, pid);
       const dirs = spreadDirs(d, W.pel || 1, W.spr || 0, sh.s | 0);
       if (W.spd) { for (const dd of dirs) this.proj.push({ x: o[0], y: o[1], z: o[2], vx: dd[0] * W.spd, vy: dd[1] * W.spd, vz: dd[2] * W.spd, W, pid, life: 6 }); return true; }
-      let anyHit = false; const per = {};
+      let anyHit = false; const per = {}; const saved = this.rewind(sh.vt);
       for (const dd of dirs) { const r = this.trace(o, dd, 600); if (r.dn) { const k = r.dn.id; (per[k] = per[k] || { dn: r.dn, dmg: 0, part: r.part, m: 0, t: r.t, pt: r.pt });
           let dmg = W.dmg * partMult(r.dn.sp, r.part); if (W.range && r.t > W.range) dmg *= Math.max(.12, 1 - (r.t - W.range) / W.range);
           per[k].dmg += dmg; const m = partMult(r.dn.sp, r.part); if (m > per[k].m) { per[k].m = m; per[k].part = r.part; per[k].pt = r.pt; } anyHit = true; }
         else if (r.pt && dirs.length < 3) this.emit({ k: 'imp', pt: r.pt }); }
+      this.restore(saved);
       for (const k in per) this.damage(per[k].dn, per[k].dmg, per[k].part, pid, per[k].pt, W);
       if (anyHit) p.hits++;
       return true;
@@ -251,8 +252,16 @@
         this.think(dn, dt);
         if (dn.st === 'gone') { this.dinos.splice(i, 1); if (this.hunt.t !== 'survival' && !dn.boss) this.respawnQ.push({ sp: dn.sp, at: this.t + 4, trophy: dn.trophy }); this.emit({ k: 'escape', id: dn.id, sp: dn.sp, trophy: dn.trophy }); }
       }
+      for (const dn of this.dinos) { if (!dn.hist) dn.hist = []; dn.hist.push([this.t, dn.x, dn.y, dn.z, dn.h, dn.alt || 0]); if (dn.hist.length > 14) dn.hist.shift(); }
       this.checkEnd();
     }
+    // lag compensation: temporarily move dinos to where a client saw them at match time vt
+    rewind(vt) { const saved = []; if (!(vt > 0) || vt >= this.t) return saved; vt = Math.max(this.t - .6, vt);
+      for (const dn of this.dinos) { const h = dn.hist; if (!h || h.length < 2 || dn.st === 'dead') continue; let a = null, b = null; for (let i = h.length - 1; i > 0; i--) if (h[i - 1][0] <= vt) { a = h[i - 1]; b = h[i]; break; } if (!a) { a = b = h[0]; }
+        const f = b[0] > a[0] ? Math.min(1, (vt - a[0]) / (b[0] - a[0])) : 0; let dh = b[4] - a[4]; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI;
+        saved.push([dn, dn.x, dn.y, dn.z, dn.h, dn.alt]); dn.x = a[1] + (b[1] - a[1]) * f; dn.y = a[2] + (b[2] - a[2]) * f; dn.z = a[3] + (b[3] - a[3]) * f; dn.h = a[4] + dh * f; dn.alt = a[5] + (b[5] - a[5]) * f; }
+      return saved; }
+    restore(saved) { for (const [dn, x, y, z, h, alt] of saved) { dn.x = x; dn.y = y; dn.z = z; dn.h = h; dn.alt = alt; } }
     think(dn, dt) {
       const S = SPECIES[dn.sp], T = this.T, b = body(dn.sp, dn.size); let beh = S.beh; if (dn.aggro && beh !== 'flyer') beh = 'aggressive';
       if (dn.alarm > 0) dn.alarm -= dt; dn.timer -= dt; if (dn.atkT > 0) dn.atkT -= dt;

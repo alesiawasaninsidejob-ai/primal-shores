@@ -105,7 +105,7 @@
     if (!W.auto && !S.fireEdge) return; S.fireEdge = false;
     w.ammo--; S.nextShot = S.t + 1 / W.rate; const d = aimDir(), seed = (Math.random() * 2147483647) | 0, st = S.T.stands[S.stand], o = [st.x, st.y, st.z];
     S.stats.shots++;
-    if (S.match) S.match.shoot(S.me, { w: w.id, lv: w.lv, d, s: seed }); else S.net.send({ t: 'shot', w: w.id, lv: w.lv, d: d.map(v => +v.toFixed(5)), s: seed });
+    if (S.match) S.match.shoot(S.me, { w: w.id, lv: w.lv, d, s: seed }); else S.net.send({ t: 'shot', w: w.id, lv: w.lv, d: d.map(v => +v.toFixed(5)), s: seed, vt: +(S.viewT || 0).toFixed(3) });
     // local feedback
     AU.shot(W.cls); WR.muzzle(); S.recoil += (W.cls === 'sniper' ? .03 : (W.cls === 'heavy' ? .05 : (W.cls === 'shotgun' ? .04 : .008))) * (S.adrenT > 0 ? .4 : 1);
     if (W.spd) { SIM.spreadDirs(d, W.pel || 1, W.spr || 0, seed).forEach(dd => WR.projectile(o, dd, W)); if (W.cls === 'heavy') AU.rocket(); }
@@ -167,7 +167,7 @@
   G.netEvents = (list) => { list.forEach(onEvent); };
   function interpRows() { const sn = S.snaps; if (!sn.length) return []; const rt = performance.now() - 110; let a = sn[0], b = sn[sn.length - 1];
     for (let i = sn.length - 1; i > 0; i--) if (sn[i - 1].at <= rt) { a = sn[i - 1]; b = sn[i]; break; }
-    if (a === b) return b.s.d; const f = Math.max(0, Math.min(1.2, (rt - a.at) / Math.max(1, b.at - a.at))); const am = new Map(a.s.d.map(r => [r[0], r]));
+    if (a === b) { S.viewT = b.s.t; return b.s.d; } const f = Math.max(0, Math.min(1.2, (rt - a.at) / Math.max(1, b.at - a.at))); S.viewT = a.s.t + (b.s.t - a.s.t) * f; const am = new Map(a.s.d.map(r => [r[0], r]));
     return b.s.d.map(r => { const p = am.get(r[0]); if (!p) return r; let dh = r[5] - p[5]; if (dh > Math.PI) dh -= 2 * Math.PI; if (dh < -Math.PI) dh += 2 * Math.PI; const o = r.slice(); o[2] = p[2] + (r[2] - p[2]) * f; o[3] = p[3] + (r[3] - p[3]) * f; o[4] = p[4] + (r[4] - p[4]) * f; o[5] = p[5] + dh * f; return o; }); }
   // ---------- main loop ----------
   let last = 0, raf = 0;
