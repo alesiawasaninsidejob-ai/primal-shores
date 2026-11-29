@@ -139,7 +139,7 @@
       case 'shot': if (e.p !== me) { const W = D.WEAPONS[e.w]; if (!W) break; AU.shot(W.cls, dist(e.o) + 30); if (W.spd) SIM.spreadDirs(e.d, W.pel || 1, W.spr || 0, e.s).forEach(dd => WR.projectile(e.o, dd, Object.assign({}, W))); else WR.tracer(e.o, e.d, 250, 0xa0d0ff); } break;
       case 'hit': { if (e.pt) { if (e.part === 'armor') WR.burst(e.pt, 10, 0xffffaa, 5, .3, 5, .08); else WR.blood(e.pt, e.part === 'head' || e.part === 'heart', e.p === me ? aimDir() : null); }
         if (e.p === me) { const weak = e.part === 'head' || e.part === 'heart'; AU.hit(weak); hitMarker(weak); if (e.pt) dmgNum(e.pt, e.dmg, e.part); } break; }
-      case 'kill': { const S2 = D.SPECIES[e.sp]; if (e.p === me) { S.kills++; const tag = e.boss ? 'BOSS DOWN!' : (e.part === 'head' ? 'HEAD SHOT!' : (e.part === 'heart' ? 'HEART SHOT!' : 'KILL')); msg(`${tag}  +$${e.cash}`, e.weak || e.boss ? 'gold' : 'good'); AU.coin(); }
+      case 'kill': { const S2 = D.SPECIES[e.sp]; if (e.p === me) { S.kills++; const tag = e.boss ? 'BOSS DOWN!' : (e.part === 'head' ? 'HEAD SHOT!' : (e.part === 'heart' ? 'HEART SHOT!' : 'KILL')); msg(`${tag}  +$${e.cash}`, e.weak || e.boss ? 'gold' : 'good'); cashPop(e.cash, e.weak); AU.coin(); }
         else feed(`${pname(e.p)} took a ${S2.name}${e.weak ? ' (clean)' : ''}`); if (e.trophy) feed(`Trophy ${S2.name} ${e.kg.toLocaleString()} kg!`); break; }
       case 'imp': WR.dust(e.pt); break;
       case 'boom': WR.boom(e.pt, e.r); AU.boom(dist(e.pt)); break;
@@ -162,6 +162,7 @@
     msg(result.mode === 'versus' ? 'TIME!' : (result.win ? 'HUNT COMPLETE' : 'HUNT FAILED'), result.win ? 'big' : 'warn');
     setTimeout(() => { stop(); cb && cb(result, null); }, 1800); }
   // ---------- HUD helpers ----------
+  function cashPop(v, weak) { const h = $('#hud'); if (!h) return; const d = document.createElement('div'); d.className = 'cashpop' + (weak ? ' weak' : ''); d.textContent = '+$' + Number(v).toLocaleString(); h.appendChild(d); setTimeout(() => d.remove(), 1500); }
   function msg(t, cls) { if (!t) return; const m = $('#msgs'); if (!m) return; const d = document.createElement('div'); d.className = 'msg ' + (cls || ''); d.textContent = t; m.appendChild(d); setTimeout(() => d.remove(), cls === 'sub' ? 4200 : 2400); while (m.children.length > 4) m.firstChild.remove(); }
   function feed(t) { const f = $('#feed'); if (!f) return; const d = document.createElement('div'); d.textContent = t; f.appendChild(d); setTimeout(() => d.remove(), 5000); while (f.children.length > 4) f.firstChild.remove(); }
   function hitMarker(weak) { const h = $('#hitm'); h.className = 'hitm on' + (weak ? ' weak' : ''); clearTimeout(h._t); h._t = setTimeout(() => h.className = 'hitm', 160); }

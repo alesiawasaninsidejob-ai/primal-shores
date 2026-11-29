@@ -33,14 +33,15 @@
   function dailyCheck() { const d = new Date().toDateString(); if (save.daily === d) return; save.daily = d; const c = 500 + level() * 250; save.cash += c; save.amber += 3; persist(); topbar(); setTimeout(() => modal(`<h2>Daily Supply Drop</h2><p>Welcome back, ${esc(save.name)}!</p><p class="big">${money(c)} &nbsp; <i class="amb"></i>3</p>`), 400); }
   // ---------- map ----------
   let mapRegion = 0;
-  function regionOpen(i) { if (i === 0) return true; const prevBoss = D.HUNTS.filter(h => h.region === D.REGIONS[i - 1].id && h.t === 'boss')[0]; return level() >= D.REGIONS[i].lvl && !!(save.hunts[prevBoss.id] && save.hunts[prevBoss.id].done); }
-  function huntOpen(h) { const list = D.HUNTS.filter(x => x.region === h.region), i = list.indexOf(h); if (!regionOpen(D.REGIONS.findIndex(r => r.id === h.region))) return false; if (i < 3) return true; if (h.t === 'boss') return list.filter(x => save.hunts[x.id] && save.hunts[x.id].done).length >= 5; return !!(save.hunts[list[i - 1].id] && save.hunts[list[i - 1].id].done); }
+  // every region, its hunts and its boss are open from the start (any save); weapons still unlock through levels
+  function regionOpen(i) { return i >= 0 && i < D.REGIONS.length; }
+  function huntOpen(h) { return !!h; }
   RENDER.map = () => {
     const R = D.REGIONS[mapRegion], open = regionOpen(mapRegion), hs = D.HUNTS.filter(h => h.region === R.id);
     const stars = hs.reduce((a, h) => a + ((save.hunts[h.id] || {}).stars || 0), 0);
     $('#s-map').innerHTML = `<div class="hdr"><button class="back" data-go="title">‹</button><h1>Hunting Grounds</h1></div>
       <div class="tabs">${D.REGIONS.map((r, i) => `<button class="tab ${i === mapRegion ? 'on' : ''} ${regionOpen(i) ? '' : 'lock'}" data-r="${i}">${regionOpen(i) ? '' : '🔒 '}${r.name}</button>`).join('')}</div>
-      <div class="mapwrap"><canvas id="islandMap" width="360" height="360"></canvas><div class="mapinfo"><h2>${R.name}</h2><p>${R.desc}</p><p class="dim">★ ${stars}/${hs.length * 3}</p>${open ? '' : `<p class="warn">Requires level ${R.lvl} and defeating the previous region's boss.</p>`}</div></div>
+      <div class="mapwrap"><canvas id="islandMap" width="360" height="360"></canvas><div class="mapinfo"><h2>${R.name}</h2><p>${R.desc}</p><p class="dim">★ ${stars}/${hs.length * 3} · suggested level ${R.lvl}</p></div></div>
       <div class="hunts">${hs.map((h, i) => { const s = save.hunts[h.id] || {}, ok = huntOpen(h); return `<button class="hunt ${ok ? '' : 'lock'} ${h.t}" data-h="${h.id}"><span class="ti">${ok ? TYPE_IC[h.t] : '🔒'}</span><span class="hn"><b>${i + 1}. ${h.name}</b><small>${h.brief || ''}</small></span><span class="st">${'★'.repeat(s.stars || 0)}${'☆'.repeat(3 - (s.stars || 0))}<small>${money(h.reward.cash)}</small></span></button>`; }).join('')}</div>`;
     $$('#s-map .tab').forEach(b => b.onclick = () => { AU.ui(); mapRegion = +b.dataset.r; RENDER.map(); menuScene(mapRegion); });
     $$('#s-map .hunt').forEach(b => b.onclick = () => { AU.ui(); const h = SIM.huntById(b.dataset.h); if (!huntOpen(h)) { toast(regionOpen(mapRegion) ? 'Complete the previous hunt first' : 'Region locked', 'warn'); return; } brief(h); });
@@ -102,6 +103,7 @@
       ${res.mode !== 'versus' ? `<div class="stars">${[0, 1, 2].map(i => `<span class="${r && i < r.stars ? 'on' : ''}">★</span>`).join('')}</div>` : ''}
       ${r ? `<div class="rew"><div><b>${money(r.cash)}</b><small>Cash</small></div><div><b><i class="amb"></i>${r.amber}</b><small>Amber</small></div><div><b>${r.xp}</b><small>XP</small></div><div><b>${Math.round(r.acc * 100)}%</b><small>Accuracy</small></div></div>
       ${r.lvUp ? `<p class="gold">LEVEL UP! You are now level ${r.level}</p>` : ''}${r.newT.length ? `<p class="gold">New lodge trophies: ${r.newT.map(s => D.SPECIES[s].name).join(', ')}</p>` : ''}
+      <p class="dim bounty">Kill bounties ${money(r.p.cash)}${r.win || res.mode === 'versus' ? ' · hunt reward ' + money(r.cash - r.p.cash) : ''} · total ${money(r.cash)}</p>
       <div class="kills">${r.p.kills.map(k => `<div><span>${D.SPECIES[k.sp].name}${k.trophy ? ' 🏆' : ''}${k.boss ? ' 💀' : ''}</span><span>${k.kg.toLocaleString()} kg</span><span class="${k.weak ? 'gold' : ''}">${k.part}</span><span>${money(k.cash)}</span></div>`).join('') || '<div class="dim">No kills</div>'}</div>` : ''}
       ${mp ? `<h3>Match</h3><div class="lb">${others.map(([id, p], i) => `<div class="${String(id) === String(me) ? 'me' : ''}"><span>${i + 1}. ${esc(p.name)}</span><span>${p.kills.length} kills</span><span>${p.score} pts</span></div>`).join('')}</div>` : ''}
       ${board ? `<h3>Room leaderboard</h3>${boardHtml(board)}` : ''}

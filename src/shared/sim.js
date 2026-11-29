@@ -124,6 +124,11 @@
       const q = moveStep(T, cx, cz, gx, gz, r, maxSl, deep, lim, o.edge); if (Math.hypot(q[0] - cx, q[1] - cz) < 1e-5 && k > 1) { const q2 = moveStep(T, cx, cz, cx + dx / n, cz + dz / n, r, maxSl, deep, lim, o.edge); cx = q2[0]; cz = q2[1]; } else { cx = q[0]; cz = q[1]; } }
     return [cx, cz]; }
   // steepest local gradient (rise per metre) at a point, sampled over the 2 m heightfield cell scale
+  // every kill pays: species value (size / danger) x body weight, +50% for a head / heart kill; herd animals pay less each
+  // (small grazers least) so the big herds don't flood the economy
+  function killCash(dn, weak) { const S = SPECIES[dn.sp]; const danger = S.beh === 'aggressive' ? 1.15 : S.beh === 'defensive' ? 1.05 : 1;
+    const herd = dn.herd != null && !dn.trophy && !dn.boss ? (S.H < 2 ? .3 : S.H < 3 ? .45 : .6) : 1;
+    return Math.max(10, Math.round(S.value * (dn.kg / ((S.kg[0] + S.kg[1]) / 2)) * danger * herd * (weak ? 1.5 : 1) * (dn.trophy ? 2.5 : 1) * (dn.boss ? 3 : 1) / 10) * 10); }
   const PL_MOVE = { edge: 1 }; // hunters also test the leading edge of their body
   function grad(T, x, z) { const e = .5, gx = (T.h(x + e, z) - T.h(x - e, z)) / (2 * e), gz = (T.h(x, z + e) - T.h(x, z - e)) / (2 * e); return [gx, gz, Math.hypot(gx, gz)]; }
   // lowest the camera may ever be: clear of the terrain around the lens (near-plane radius) and above the water surface
@@ -335,7 +340,7 @@
     kill(dn, part, pid) {
       dn.hp = 0; dn.st = 'dead'; dn.deadT = 0; dn.v = 0; const S = SPECIES[dn.sp]; const weak = !!WEAK_PARTS[part];
       const pts = Math.round(S.value / 10 * (weak ? 1.5 : 1) * (dn.trophy ? 2 : 1) * (dn.boss ? 3 : 1));
-      const cash = Math.round(S.value * (dn.kg / ((S.kg[0] + S.kg[1]) / 2)) * (weak ? 1.5 : 1) * (dn.trophy ? 2.5 : 1) * (dn.boss ? 3 : 1) / 10) * 10;
+      const cash = killCash(dn, weak);
       const xp = Math.round(S.xp * (weak ? 1.25 : 1) * (dn.boss ? 2 : 1));
       const p = this.players[pid];
       const rec = { sp: dn.sp, kg: dn.kg, part, weak, trophy: dn.trophy, boss: dn.boss, name: dn.bossName || null, pts, cash };
@@ -484,6 +489,6 @@
       p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have) }; }
     drainEvents() { const e = this.events; this.events = []; return e; }
   }
-  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, camFloor, settle, rockTop, grad, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
+  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, killCash, camFloor, settle, rockTop, grad, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PS_SIM = api;
 })(typeof self !== 'undefined' ? self : this);

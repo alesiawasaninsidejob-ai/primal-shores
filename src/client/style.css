@@ -173,3 +173,7 @@ input[type=range]{accent-color:#e8b04a}
   .hud-right{flex-direction:column;right:calc(8px + var(--safe-r))}.hud-tl{max-width:34vw}.hud-tl .panel{font-size:12px}}
 @media (orientation:portrait){.hud-left{top:calc(42% + var(--safe-t));bottom:auto}.hud-move{left:50%;transform:translateX(-50%);bottom:calc(18px + var(--safe-b))}.joy.idle{left:calc(80px + var(--safe-l));bottom:calc(150px + var(--safe-b))}
   .hud-bc{bottom:auto;top:calc(114px + var(--safe-t));left:calc(8px + var(--safe-l));transform:none;width:44vw}.hud-right{bottom:calc(16px + var(--safe-b))}}
+
+.cashpop{position:absolute;left:50%;top:34%;transform:translateX(-50%);font-weight:900;font-size:34px;color:#7fe07a;text-shadow:0 2px 0 #000,0 0 14px rgba(0,0,0,.6);pointer-events:none;animation:cashUp 1.5s ease-out forwards;z-index:30}.cashpop.weak{color:var(--gold2)}
+@keyframes cashUp{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}15%{opacity:1;transform:translate(-50%,0) scale(1.1)}100%{opacity:0;transform:translate(-50%,-60px) scale(1)}}
+.bounty{margin:4px 0}
