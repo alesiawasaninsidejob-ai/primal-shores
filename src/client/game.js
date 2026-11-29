@@ -80,7 +80,7 @@
   const ptr = new Map();
   function setupTouch() {
     const pad = $('#aimpad'), fire = $('#fireBtn');
-    const down = (e, isFire) => { e.preventDefault(); AU.init(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, fire: isFire }); try { e.target.setPointerCapture(e.pointerId); } catch (er) {} if (isFire) { S.firing = true; S.fireEdge = true; fire.classList.add('on'); } };
+    const down = (e, isFire) => { e.preventDefault(); AU.init(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, fire: isFire }); try { e.target.setPointerCapture(e.pointerId); } catch (er) {} if (isFire) { S.firing = true; S.fireEdge = true; S.fireEdgeT = S.t; fire.classList.add('on'); tryFire(); } };
     const move = (e) => { const p = ptr.get(e.pointerId); if (!p || !S) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; turn(dx, dy); };
     const up = (e) => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (p && p.fire && S) { S.firing = false; fire.classList.remove('on'); } };
     pad.addEventListener('pointerdown', e => down(e, false)); fire.addEventListener('pointerdown', e => down(e, true));
@@ -89,7 +89,7 @@
   function turn(dx, dy) { if (!S) return; const sens = (S.save.settings.sens || 1) * .0042 * (curFov() / WR.baseFov()); S.yaw += dx * sens; S.pitch -= dy * sens * (S.save.settings.invert ? -1 : 1); S.pitch = Math.max(-1.2, Math.min(1.2, S.pitch)); }
   const keys = {};
   window.addEventListener('keydown', e => { if (!S || e.repeat) return; keys[e.code] = 1; const k = e.code;
-    if (k === 'Space' || k === 'KeyF') { S.firing = true; S.fireEdge = true; } else if (k === 'KeyE') act('scope'); else if (k === 'KeyR') act('reload'); else if (k === 'KeyQ') act('switch');
+    if (k === 'Space' || k === 'KeyF') { S.firing = true; S.fireEdge = true; S.fireEdgeT = S.t; tryFire(); } else if (k === 'KeyE') act('scope'); else if (k === 'KeyR') act('reload'); else if (k === 'KeyQ') act('switch');
     else if (k === 'Digit1') act('medkit'); else if (k === 'Digit2') act('adren'); else if (k === 'Digit3') act('xray'); else if (k === 'KeyA') act('standL'); else if (k === 'KeyD') act('standR'); else if (k === 'Escape') act('pause'); });
   window.addEventListener('keyup', e => { keys[e.code] = 0; if (S && (e.code === 'Space' || e.code === 'KeyF')) S.firing = false; });
   window.addEventListener('wheel', e => { if (!S || !S.scoped) return; S.zoomF = Math.max(0, Math.min(1, S.zoomF - e.deltaY * .001)); $('#zoom').value = S.zoomF * 100; }, { passive: true });
@@ -179,7 +179,7 @@
     if (G.autoAim) G.autoAim(S);
     // weapons
     for (const w of S.loadout) if (w.reloadT > 0) { w.reloadT -= rdt; if (w.reloadT <= 0) { w.reloadT = 0; w.ammo = w.W.mag; if (w === S.loadout[S.cur]) updAmmo(); } }
-    if (S.firing) tryFire(); S.recoil *= Math.pow(.02, rdt);
+    if (S.fireEdge && !S.firing && S.t - (S.fireEdgeT || 0) > .3) S.fireEdge = false; if (S.firing || S.fireEdge) tryFire(); S.recoil *= Math.pow(.02, rdt);
     // simulation
     let tl = S.tl, tnow = 0;
     if (S.match) { S.match.setAim(S.me, { yaw: S.yaw, pitch: S.pitch, stand: S.stand }); S.match.step(dt); const ev = S.match.drainEvents(); ev.forEach(onEvent); if (!S) return; const sn = S.match.snapshot(); S.rows = sn.d; S.pl = sn.p.map(pp => ({ id: pp[0], yaw: pp[1], pitch: pp[2], stand: pp[3], hp: pp[4], score: pp[5], down: pp[6] })); tl = sn.tl; tnow = sn.t;
@@ -205,7 +205,7 @@
     if ((S.frameN = (S.frameN || 0) + 1) % 3 === 0) { drawRadar(); updBoard(); }
     if (S.scoped) { const sc = $('#scopeRange'); if (sc && S.frameN % 6 === 0) { const d = aimDir(); const r = S.match ? S.match.trace([st.x, st.y, st.z], d, 600) : { t: SIM.rayTerrain(S.T, [st.x, st.y, st.z], d, 600) }; sc.textContent = r.t < 600 ? Math.round(r.t) + ' m' : '---'; } }
   }
-  G.start = start; G.stop = stop; G.act = act; G.turn = turn; G.fireOnce = () => { if (S) { S.fireEdge = true; tryFire(); } };
+  G.start = start; G.stop = stop; G.act = act; G.turn = turn; G.fireOnce = () => { if (S) { S.fireEdge = true; S.fireEdgeT = S.t; tryFire(); } }; G.updScope = () => S && updScope();
   G.startLoop = () => { last = performance.now(); if (!raf) raf = requestAnimationFrame(frame); };
   window.PS_GAME = G;
 })();

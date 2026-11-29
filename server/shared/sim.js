@@ -130,7 +130,7 @@
       this.hunt = huntById(o.hunt) || HUNTS[0]; this.mode = o.mode || 'solo'; this.seed = (o.seed == null ? strSeed(this.hunt.id) : o.seed) >>> 0;
       this.T = terrain(this.seed % 100000); this.rng = mulberry(this.seed ^ 0x9e3779b9); this.region = REGIONS.findIndex(r => r.id === this.hunt.region);
       this.t = 0; this.dinos = []; this.nid = 1; this.events = []; this.proj = []; this.over = false; this.result = null; this.respawnQ = [];
-      this.timeLimit = this.mode === 'versus' ? D.VERSUS_TIME : (this.hunt.time || 300);
+      this.timeLimit = o.timeLimit || (this.mode === 'versus' ? D.VERSUS_TIME : (this.hunt.time || 300));
       this.goals = (this.hunt.goal || []).map(g => Object.assign({ have: 0 }, g)); this.waveIdx = 0;
       this.players = {}; (o.players || [{ id: 1, name: 'Hunter' }]).forEach((p, i) => this.addPlayer(p, i));
       const mul = this.mode === 'versus' ? 1.5 : (this.mode === 'coop' ? 1 + .25 * (Object.keys(this.players).length - 1) : 1);

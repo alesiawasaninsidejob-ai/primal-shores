@@ -12,7 +12,7 @@ window.__autoAim = function (S) {
   // compensate the client's sway so the shot goes where we want (a steady human hand)
   S.yaw = Math.atan2(tz, tx); S.pitch = Math.atan2(ty, Math.hypot(tx, tz)); S.recoil = 0;
   S.loadout.forEach(w => w.W.sway = 0);
-  if (!S.scoped && W.zoom >= 2.2) { S.scoped = true; }
+  if (!S.scoped && W.zoom >= 2.2) { S.scoped = true; PS_GAME.updScope(); }
   window.__aimInfo = { sp, dist: Math.round(l) };
   S.firing = true; S.fireEdge = true;
 };

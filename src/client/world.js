@@ -53,7 +53,7 @@
         e.set(0, rng() * 6.28, 0); q.setFromEuler(e); s.set(sc, sc * (.85 + rng() * .3), sc); p.set(x, h - .2, z); mtx.compose(p, q, s); im.setMatrixAt(c++, mtx); }
       im.count = c; env.add(im); return im; };
     const nearStand = (x, z, r) => T.stands.some(st => Math.hypot(x - st.x, z - st.z) < r);
-    const treeOk = (x, z, h) => h > 3.2 && !nearStand(x, z, 40) && Math.hypot(x, z) < 300 && (Math.hypot(x, z) > 230 || rng() < .55);
+    const treeOk = (x, z, h) => h > 3.2 && !nearStand(x, z, 40) && Math.hypot(x, z) < 300 && (Math.hypot(x, z) > 235 || rng() < .12);
     place(M.treeGeo(kinds[0], pal), Math.round(nTrees * .6), treeOk, [.8, 1.6]); place(M.treeGeo(kinds[1], pal), Math.round(nTrees * .4), treeOk, [.8, 1.5]);
     place(M.rockGeo(new THREE.Color(pal.rock).getHex()), quality === 'low' ? 50 : 110, (x, z, h) => h > 2 && !nearStand(x, z, 16), [.8, 4]);
     place(M.fernGeo(new THREE.Color(pal.grass).offsetHSL(.02, .1, -.08).getHex()), quality === 'low' ? 120 : 380, (x, z, h) => h > 3 && !nearStand(x, z, 6), [.8, 1.8]);

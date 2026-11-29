@@ -75,7 +75,8 @@
   // ---------- play ----------
   function startSolo(hid) { hideMenus(); G.start({ hunt: hid, mode: 'solo', save, onEnd: (res, extra) => { if (extra && extra.restart) return startSolo(extra.restart); if (!res) return backToMenu('map'); results(res, 1); } }); }
   function hideMenus() { $('#ui').classList.add('hidden'); G.menuFrame = null; menuBg = null; }
-  function backToMenu(scr) { $('#ui').classList.remove('hidden'); AU.setMode('menu'); show(scr || 'title'); }
+  let blockClick = 0; document.addEventListener('click', e => { if (performance.now() < blockClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+  function backToMenu(scr) { blockClick = performance.now() + 450; $('#ui').classList.remove('hidden'); AU.setMode('menu'); show(scr || 'title'); }
   // ---------- results / rewards ----------
   function applyResult(res, me) { const p = res.players[me]; if (!p) return null; const h = SIM.huntById(res.hunt); const mp = res.mode !== 'solo';
     const vsWin = res.mode === 'versus' && String(res.winner) === String(me); const win = res.mode === 'versus' ? vsWin : res.win; const prev = save.hunts[h.id] || {};
@@ -93,7 +94,7 @@
     persist(); return { win, stars, cash, amber, xp, lvUp, level: after, acc, kills, newT, p, vsWin };
   }
   let lastRes = null;
-  function results(res, me, board) { const r = applyResult(res, me); lastRes = { res, me, board, r }; $('#ui').classList.remove('hidden'); AU.setMode('menu'); show('results'); }
+  function results(res, me, board) { blockClick = performance.now() + 450; const r = applyResult(res, me); lastRes = { res, me, board, r }; $('#ui').classList.remove('hidden'); AU.setMode('menu'); show('results'); }
   RENDER.results = () => { if (!lastRes) return; const { res, me, board, r } = lastRes, h = SIM.huntById(res.hunt), mp = res.mode !== 'solo';
     const reason = { complete: 'All objectives complete', survived: 'You survived!', timeout: 'Time ran out', killed: 'You were killed', time: 'Time!' }[res.reason] || res.reason;
     const others = Object.entries(res.players).sort((a, b) => b[1].score - a[1].score);
@@ -160,7 +161,7 @@
     return { sc, cam, m, size, t: 0 }; }
   function openTrophy(sp) { lodge = lodgeScene(sp); const t = save.trophies[sp], S2 = D.SPECIES[sp]; $('#lodgeView').classList.remove('hidden');
     $('#s-lodge .lvinfo').innerHTML = `<h2>${S2.name}</h2><p>Record weight: <b>${t.kg.toLocaleString()} kg</b></p><p>Taken: ${t.count} · Clean kills: ${t.clean}${t.trophy ? ' · Trophy specimens: ' + t.trophy : ''}</p>${t.bosses.length ? `<p class="gold">Legends defeated: ${t.bosses.map(esc).join(', ')}</p>` : ''}<p class="dim">${D.HERB[sp] ? 'Herbivore' : 'Predator'} · weight range ${S2.kg[0].toLocaleString()}–${S2.kg[1].toLocaleString()} kg</p>`;
-    G.menuFrame = (dt) => { if (!lodge) return; lodge.t += dt; const r = lodge.size * 2.4 + 4, a = lodge.t * .35; lodge.cam.position.set(Math.cos(a) * r, lodge.size * .9 + 1.5, Math.sin(a) * r); lodge.cam.lookAt(0, lodge.m.H * 1.1, 0); lodge.cam.aspect = window.innerWidth / window.innerHeight; lodge.cam.updateProjectionMatrix(); M.animDino(lodge.m, 0, 0, dt, lodge.t); WR.renderer.render(lodge.sc, lodge.cam); }; }
+    G.menuFrame = (dt) => { if (!lodge) return; lodge.t += dt; const r = lodge.size * 2.1 + 5, a = lodge.t * .35; lodge.cam.position.set(Math.cos(a) * r, lodge.size * .75 + 2, Math.sin(a) * r); lodge.cam.lookAt(0, lodge.m.H * .9, 0); lodge.cam.aspect = window.innerWidth / window.innerHeight; lodge.cam.updateProjectionMatrix(); M.animDino(lodge.m, 0, 0, dt, lodge.t); WR.renderer.render(lodge.sc, lodge.cam); }; }
   function previews() { // tiny offscreen renders for trophy cards
     const cvs = $$('#s-lodge canvas[data-pv]'); if (!cvs.length) return; const r = WR.renderer, w0 = r.domElement.width, h0 = r.domElement.height, pr = r.getPixelRatio();
     const rt = new THREE.WebGLRenderTarget(160, 100); const buf = new Uint8Array(160 * 100 * 4);

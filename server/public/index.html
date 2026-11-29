@@ -160,6 +160,7 @@ body.xray #gl{filter:saturate(.25) brightness(.7) sepia(.3) hue-rotate(50deg)}
 body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 80px rgba(255,200,60,.45)}
 @media (orientation:portrait){.hud-left{bottom:calc(150px + var(--safe-b))}.hud-bc{bottom:calc(8px + var(--safe-b));left:calc(8px + var(--safe-l));transform:none;width:44vw}.fire{width:96px;height:96px}#radar{width:88px;height:88px}.hud-tc{top:calc(56px + var(--safe-t))}.hud-tc .timer{font-size:18px}}
 @media (orientation:landscape) and (max-height:500px){.hud-left{flex-direction:row;bottom:calc(12px + var(--safe-b));gap:8px}.hud-right{bottom:calc(8px + var(--safe-b))}.zoomwrap input{height:110px}.hud-bc{bottom:calc(14px + var(--safe-b));width:24vw}.ibtn{width:44px;height:44px}.fire{width:84px;height:84px}.hud-right{flex-direction:column}}
+@media (max-width:600px){.screen{padding-top:calc(92px + var(--safe-t))}.hdr{top:calc(46px + var(--safe-t))}#s-title{padding-top:calc(60px + var(--safe-t))}}
 </style>
 </head><body>
 <canvas id="gl"></canvas>
@@ -464,7 +465,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
       this.hunt = huntById(o.hunt) || HUNTS[0]; this.mode = o.mode || 'solo'; this.seed = (o.seed == null ? strSeed(this.hunt.id) : o.seed) >>> 0;
       this.T = terrain(this.seed % 100000); this.rng = mulberry(this.seed ^ 0x9e3779b9); this.region = REGIONS.findIndex(r => r.id === this.hunt.region);
       this.t = 0; this.dinos = []; this.nid = 1; this.events = []; this.proj = []; this.over = false; this.result = null; this.respawnQ = [];
-      this.timeLimit = this.mode === 'versus' ? D.VERSUS_TIME : (this.hunt.time || 300);
+      this.timeLimit = o.timeLimit || (this.mode === 'versus' ? D.VERSUS_TIME : (this.hunt.time || 300));
       this.goals = (this.hunt.goal || []).map(g => Object.assign({ have: 0 }, g)); this.waveIdx = 0;
       this.players = {}; (o.players || [{ id: 1, name: 'Hunter' }]).forEach((p, i) => this.addPlayer(p, i));
       const mul = this.mode === 'versus' ? 1.5 : (this.mode === 'coop' ? 1 + .25 * (Object.keys(this.players).length - 1) : 1);
@@ -931,7 +932,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
         e.set(0, rng() * 6.28, 0); q.setFromEuler(e); s.set(sc, sc * (.85 + rng() * .3), sc); p.set(x, h - .2, z); mtx.compose(p, q, s); im.setMatrixAt(c++, mtx); }
       im.count = c; env.add(im); return im; };
     const nearStand = (x, z, r) => T.stands.some(st => Math.hypot(x - st.x, z - st.z) < r);
-    const treeOk = (x, z, h) => h > 3.2 && !nearStand(x, z, 40) && Math.hypot(x, z) < 300 && (Math.hypot(x, z) > 230 || rng() < .55);
+    const treeOk = (x, z, h) => h > 3.2 && !nearStand(x, z, 40) && Math.hypot(x, z) < 300 && (Math.hypot(x, z) > 235 || rng() < .12);
     place(M.treeGeo(kinds[0], pal), Math.round(nTrees * .6), treeOk, [.8, 1.6]); place(M.treeGeo(kinds[1], pal), Math.round(nTrees * .4), treeOk, [.8, 1.5]);
     place(M.rockGeo(new THREE.Color(pal.rock).getHex()), quality === 'low' ? 50 : 110, (x, z, h) => h > 2 && !nearStand(x, z, 16), [.8, 4]);
     place(M.fernGeo(new THREE.Color(pal.grass).offsetHSL(.02, .1, -.08).getHex()), quality === 'low' ? 120 : 380, (x, z, h) => h > 3 && !nearStand(x, z, 6), [.8, 1.8]);
@@ -1112,7 +1113,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
   const ptr = new Map();
   function setupTouch() {
     const pad = $('#aimpad'), fire = $('#fireBtn');
-    const down = (e, isFire) => { e.preventDefault(); AU.init(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, fire: isFire }); try { e.target.setPointerCapture(e.pointerId); } catch (er) {} if (isFire) { S.firing = true; S.fireEdge = true; fire.classList.add('on'); } };
+    const down = (e, isFire) => { e.preventDefault(); AU.init(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, fire: isFire }); try { e.target.setPointerCapture(e.pointerId); } catch (er) {} if (isFire) { S.firing = true; S.fireEdge = true; S.fireEdgeT = S.t; fire.classList.add('on'); tryFire(); } };
     const move = (e) => { const p = ptr.get(e.pointerId); if (!p || !S) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; turn(dx, dy); };
     const up = (e) => { const p = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (p && p.fire && S) { S.firing = false; fire.classList.remove('on'); } };
     pad.addEventListener('pointerdown', e => down(e, false)); fire.addEventListener('pointerdown', e => down(e, true));
@@ -1121,7 +1122,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
   function turn(dx, dy) { if (!S) return; const sens = (S.save.settings.sens || 1) * .0042 * (curFov() / WR.baseFov()); S.yaw += dx * sens; S.pitch -= dy * sens * (S.save.settings.invert ? -1 : 1); S.pitch = Math.max(-1.2, Math.min(1.2, S.pitch)); }
   const keys = {};
   window.addEventListener('keydown', e => { if (!S || e.repeat) return; keys[e.code] = 1; const k = e.code;
-    if (k === 'Space' || k === 'KeyF') { S.firing = true; S.fireEdge = true; } else if (k === 'KeyE') act('scope'); else if (k === 'KeyR') act('reload'); else if (k === 'KeyQ') act('switch');
+    if (k === 'Space' || k === 'KeyF') { S.firing = true; S.fireEdge = true; S.fireEdgeT = S.t; tryFire(); } else if (k === 'KeyE') act('scope'); else if (k === 'KeyR') act('reload'); else if (k === 'KeyQ') act('switch');
     else if (k === 'Digit1') act('medkit'); else if (k === 'Digit2') act('adren'); else if (k === 'Digit3') act('xray'); else if (k === 'KeyA') act('standL'); else if (k === 'KeyD') act('standR'); else if (k === 'Escape') act('pause'); });
   window.addEventListener('keyup', e => { keys[e.code] = 0; if (S && (e.code === 'Space' || e.code === 'KeyF')) S.firing = false; });
   window.addEventListener('wheel', e => { if (!S || !S.scoped) return; S.zoomF = Math.max(0, Math.min(1, S.zoomF - e.deltaY * .001)); $('#zoom').value = S.zoomF * 100; }, { passive: true });
@@ -1211,7 +1212,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
     if (G.autoAim) G.autoAim(S);
     // weapons
     for (const w of S.loadout) if (w.reloadT > 0) { w.reloadT -= rdt; if (w.reloadT <= 0) { w.reloadT = 0; w.ammo = w.W.mag; if (w === S.loadout[S.cur]) updAmmo(); } }
-    if (S.firing) tryFire(); S.recoil *= Math.pow(.02, rdt);
+    if (S.fireEdge && !S.firing && S.t - (S.fireEdgeT || 0) > .3) S.fireEdge = false; if (S.firing || S.fireEdge) tryFire(); S.recoil *= Math.pow(.02, rdt);
     // simulation
     let tl = S.tl, tnow = 0;
     if (S.match) { S.match.setAim(S.me, { yaw: S.yaw, pitch: S.pitch, stand: S.stand }); S.match.step(dt); const ev = S.match.drainEvents(); ev.forEach(onEvent); if (!S) return; const sn = S.match.snapshot(); S.rows = sn.d; S.pl = sn.p.map(pp => ({ id: pp[0], yaw: pp[1], pitch: pp[2], stand: pp[3], hp: pp[4], score: pp[5], down: pp[6] })); tl = sn.tl; tnow = sn.t;
@@ -1237,7 +1238,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
     if ((S.frameN = (S.frameN || 0) + 1) % 3 === 0) { drawRadar(); updBoard(); }
     if (S.scoped) { const sc = $('#scopeRange'); if (sc && S.frameN % 6 === 0) { const d = aimDir(); const r = S.match ? S.match.trace([st.x, st.y, st.z], d, 600) : { t: SIM.rayTerrain(S.T, [st.x, st.y, st.z], d, 600) }; sc.textContent = r.t < 600 ? Math.round(r.t) + ' m' : '---'; } }
   }
-  G.start = start; G.stop = stop; G.act = act; G.turn = turn; G.fireOnce = () => { if (S) { S.fireEdge = true; tryFire(); } };
+  G.start = start; G.stop = stop; G.act = act; G.turn = turn; G.fireOnce = () => { if (S) { S.fireEdge = true; S.fireEdgeT = S.t; tryFire(); } }; G.updScope = () => S && updScope();
   G.startLoop = () => { last = performance.now(); if (!raf) raf = requestAnimationFrame(frame); };
   window.PS_GAME = G;
 })();
@@ -1321,7 +1322,8 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
   // ---------- play ----------
   function startSolo(hid) { hideMenus(); G.start({ hunt: hid, mode: 'solo', save, onEnd: (res, extra) => { if (extra && extra.restart) return startSolo(extra.restart); if (!res) return backToMenu('map'); results(res, 1); } }); }
   function hideMenus() { $('#ui').classList.add('hidden'); G.menuFrame = null; menuBg = null; }
-  function backToMenu(scr) { $('#ui').classList.remove('hidden'); AU.setMode('menu'); show(scr || 'title'); }
+  let blockClick = 0; document.addEventListener('click', e => { if (performance.now() < blockClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+  function backToMenu(scr) { blockClick = performance.now() + 450; $('#ui').classList.remove('hidden'); AU.setMode('menu'); show(scr || 'title'); }
   // ---------- results / rewards ----------
   function applyResult(res, me) { const p = res.players[me]; if (!p) return null; const h = SIM.huntById(res.hunt); const mp = res.mode !== 'solo';
     const vsWin = res.mode === 'versus' && String(res.winner) === String(me); const win = res.mode === 'versus' ? vsWin : res.win; const prev = save.hunts[h.id] || {};
@@ -1339,7 +1341,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
     persist(); return { win, stars, cash, amber, xp, lvUp, level: after, acc, kills, newT, p, vsWin };
   }
   let lastRes = null;
-  function results(res, me, board) { const r = applyResult(res, me); lastRes = { res, me, board, r }; $('#ui').classList.remove('hidden'); AU.setMode('menu'); show('results'); }
+  function results(res, me, board) { blockClick = performance.now() + 450; const r = applyResult(res, me); lastRes = { res, me, board, r }; $('#ui').classList.remove('hidden'); AU.setMode('menu'); show('results'); }
   RENDER.results = () => { if (!lastRes) return; const { res, me, board, r } = lastRes, h = SIM.huntById(res.hunt), mp = res.mode !== 'solo';
     const reason = { complete: 'All objectives complete', survived: 'You survived!', timeout: 'Time ran out', killed: 'You were killed', time: 'Time!' }[res.reason] || res.reason;
     const others = Object.entries(res.players).sort((a, b) => b[1].score - a[1].score);
@@ -1406,7 +1408,7 @@ body.adren #gl{filter:saturate(1.5) contrast(1.15)}body.adren #hud::after{conten
     return { sc, cam, m, size, t: 0 }; }
   function openTrophy(sp) { lodge = lodgeScene(sp); const t = save.trophies[sp], S2 = D.SPECIES[sp]; $('#lodgeView').classList.remove('hidden');
     $('#s-lodge .lvinfo').innerHTML = `<h2>${S2.name}</h2><p>Record weight: <b>${t.kg.toLocaleString()} kg</b></p><p>Taken: ${t.count} · Clean kills: ${t.clean}${t.trophy ? ' · Trophy specimens: ' + t.trophy : ''}</p>${t.bosses.length ? `<p class="gold">Legends defeated: ${t.bosses.map(esc).join(', ')}</p>` : ''}<p class="dim">${D.HERB[sp] ? 'Herbivore' : 'Predator'} · weight range ${S2.kg[0].toLocaleString()}–${S2.kg[1].toLocaleString()} kg</p>`;
-    G.menuFrame = (dt) => { if (!lodge) return; lodge.t += dt; const r = lodge.size * 2.4 + 4, a = lodge.t * .35; lodge.cam.position.set(Math.cos(a) * r, lodge.size * .9 + 1.5, Math.sin(a) * r); lodge.cam.lookAt(0, lodge.m.H * 1.1, 0); lodge.cam.aspect = window.innerWidth / window.innerHeight; lodge.cam.updateProjectionMatrix(); M.animDino(lodge.m, 0, 0, dt, lodge.t); WR.renderer.render(lodge.sc, lodge.cam); }; }
+    G.menuFrame = (dt) => { if (!lodge) return; lodge.t += dt; const r = lodge.size * 2.1 + 5, a = lodge.t * .35; lodge.cam.position.set(Math.cos(a) * r, lodge.size * .75 + 2, Math.sin(a) * r); lodge.cam.lookAt(0, lodge.m.H * .9, 0); lodge.cam.aspect = window.innerWidth / window.innerHeight; lodge.cam.updateProjectionMatrix(); M.animDino(lodge.m, 0, 0, dt, lodge.t); WR.renderer.render(lodge.sc, lodge.cam); }; }
   function previews() { // tiny offscreen renders for trophy cards
     const cvs = $$('#s-lodge canvas[data-pv]'); if (!cvs.length) return; const r = WR.renderer, w0 = r.domElement.width, h0 = r.domElement.height, pr = r.getPixelRatio();
     const rt = new THREE.WebGLRenderTarget(160, 100); const buf = new Uint8Array(160 * 100 * 4);
