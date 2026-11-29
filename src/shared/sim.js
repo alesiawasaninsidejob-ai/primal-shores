@@ -105,11 +105,11 @@
   // hunter / animal ground movement: sub-stepped (<= .3 m per step, so no big frame or network step can tunnel through a ridge,
   // bank or rock), slope limit at the centre AND at the leading edge of the body (so you stop with your body radius clear of a
   // wall instead of leaning into it), axis sliding along walls, deep-water block, obstacles and the map boundary
-  function moveStep(T, x, z, nx, nz, r, maxSl, deep, lim) { const h0 = T.h(x, z);
+  function moveStep(T, x, z, nx, nz, r, maxSl, deep, lim, edge) { const h0 = T.h(x, z);
     const ok = (ax, az) => { const h = T.h(ax, az); if (h < WATER - deep) return false; const dh = h - h0, dl = Math.hypot(ax - x, az - z) || 1e-3;
       if (dh > 0 && dh / dl > maxSl && (T.slope(ax, az) > maxSl * .85 || dh / dl > maxSl * 1.4)) return false;
       const ux = (ax - x) / dl, uz = (az - z) / dl; for (const [cx, cz] of [[ux, uz], [ux * .7 - uz * .7, uz * .7 + ux * .7], [ux * .7 + uz * .7, uz * .7 - ux * .7]]) { // leading edge of the body
-        const fx = ax + cx * r, fz = az + cz * r, rise = T.h(fx, fz) - Math.max(h, h0); if (rise > maxSl * 1.25 * r && rise > T.h(x + cx * r, z + cz * r) - h0 + 1e-3) return false; }
+        if (!edge) break; const fx = ax + cx * r, fz = az + cz * r, rise = T.h(fx, fz) - Math.max(h, h0); if (rise > maxSl * 1.25 * r && rise > T.h(x + cx * r, z + cz * r) - h0 + 1e-3) return false; }
       return true; };
     let tx = nx, tz = nz; if (!ok(tx, tz)) { if (ok(nx, z)) { tx = nx; tz = z; } else if (ok(x, nz)) { tx = x; tz = nz; } else { tx = x; tz = z; } }
     [tx, tz] = pushOut(T, tx, tz, r); const rr = Math.hypot(tx, tz); if (rr > lim) { tx *= lim / rr; tz *= lim / rr; }
@@ -121,9 +121,10 @@
   function moveBody(T, x, z, nx, nz, r, o) { o = o || {}; const maxSl = o.maxSlope || 1.05, deep = o.deep == null ? 1.1 : o.deep, lim = o.lim || PLAY_R;
     const dx = nx - x, dz = nz - z, n = Math.min(80, Math.max(1, Math.ceil(Math.hypot(dx, dz) / .3))); let cx = x, cz = z;
     for (let k = 1; k <= n; k++) { const gx = x + dx * k / n, gz = z + dz * k / n; // aim at the next point on the requested line, from wherever we got to
-      const q = moveStep(T, cx, cz, gx, gz, r, maxSl, deep, lim); if (Math.hypot(q[0] - cx, q[1] - cz) < 1e-5 && k > 1) { const q2 = moveStep(T, cx, cz, cx + dx / n, cz + dz / n, r, maxSl, deep, lim); cx = q2[0]; cz = q2[1]; } else { cx = q[0]; cz = q[1]; } }
+      const q = moveStep(T, cx, cz, gx, gz, r, maxSl, deep, lim, o.edge); if (Math.hypot(q[0] - cx, q[1] - cz) < 1e-5 && k > 1) { const q2 = moveStep(T, cx, cz, cx + dx / n, cz + dz / n, r, maxSl, deep, lim, o.edge); cx = q2[0]; cz = q2[1]; } else { cx = q[0]; cz = q[1]; } }
     return [cx, cz]; }
   // steepest local gradient (rise per metre) at a point, sampled over the 2 m heightfield cell scale
+  const PL_MOVE = { edge: 1 }; // hunters also test the leading edge of their body
   function grad(T, x, z) { const e = .5, gx = (T.h(x + e, z) - T.h(x - e, z)) / (2 * e), gz = (T.h(x, z + e) - T.h(x, z - e)) / (2 * e); return [gx, gz, Math.hypot(gx, gz)]; }
   // lowest the camera may ever be: clear of the terrain around the lens (near-plane radius) and above the water surface
   function camFloor(T, x, z) { let hm = T.h(x, z); for (let k = 0; k < 8; k++) { const a = k * .785; hm = Math.max(hm, T.h(x + Math.cos(a) * .35, z + Math.sin(a) * .35)); } return Math.max(hm + .4, WATER + .45); }
@@ -234,7 +235,7 @@
       this.hunt = huntById(o.hunt) || HUNTS[0]; this.mode = o.mode || 'solo'; this.seed = (o.seed == null ? strSeed(this.hunt.id) : o.seed) >>> 0;
       this.region = Math.max(0, REGIONS.findIndex(r => r.id === this.hunt.region)); this.T = terrain(this.seed % 100000, this.region); this.rng = mulberry(this.seed ^ 0x9e3779b9);
       this.t = 0; this.dinos = []; this.nid = 1; this.events = []; this.proj = []; this.over = false; this.result = null; this.respawnQ = [];
-      this.timeLimit = o.timeLimit || (this.mode === 'versus' ? D.VERSUS_TIME : (this.hunt.time || 300));
+      this.timeLimit = this.mode === 'versus' ? (o.timeLimit || D.VERSUS_TIME) : Infinity; // only versus races have a clock
       this.goals = (this.hunt.goal || []).map(g => Object.assign({ have: 0 }, g)); this.waveIdx = 0;
       this.players = {}; (o.players || [{ id: 1, name: 'Hunter' }]).forEach((p, i) => this.addPlayer(p, i));
       const mul = this.mode === 'versus' ? 1.5 : (this.mode === 'coop' ? 1 + .25 * (Object.keys(this.players).length - 1) : 1);
@@ -255,14 +256,14 @@
       const sprint = !!fl.sprint && !p.crouch && m > .5 && p.sta > 4, wade = this.T.h(p.x, p.z) < WATER - .25;
       const spd = (p.crouch ? SPEED.crouch : sprint ? SPEED.sprint : SPEED.walk) * (wade ? .6 : 1) * (p.adren > 0 ? 1.15 : 1);
       p.sta = sprint ? Math.max(0, p.sta - 15 * dt) : Math.min(100, p.sta + 11 * dt); p.sprint = sprint;
-      const [nx, nz] = m > .02 ? moveBody(this.T, p.x, p.z, p.x + mx * spd * dt, p.z + mz * spd * dt, .4) : [p.x, p.z];
+      const [nx, nz] = m > .02 ? moveBody(this.T, p.x, p.z, p.x + mx * spd * dt, p.z + mz * spd * dt, .4, PL_MOVE) : [p.x, p.z];
       const v = Math.hypot(nx - p.x, nz - p.z) / Math.max(dt, 1e-3); p.mv += (v - p.mv) * Math.min(1, dt * 8); if (v < .05 && p.mv < .1) p.mv = 0; p.x = nx; p.z = nz; settle(this.T, p, dt); this.placeEye(p); }
     // server: validate a client-reported position (speed limit, terrain, obstacles, bounds). Returns true when the client must be corrected.
     claimPos(pid, x, z, fl, now) { const p = this.players[pid]; if (!p || p.down || this.over) return false; fl = fl || {}; if (!isFinite(x) || !isFinite(z)) return true;
       const dt = Math.max(.02, Math.min(.5, now - (p.lastMv == null ? now - .1 : p.lastMv))); p.lastMv = now; p.crouch = !!fl.crouch; p.sprint = !!fl.sprint && !p.crouch;
       if (p.stand >= 0) { p.mv = 0; this.placeEye(p); return Math.hypot(x - p.x, z - p.z) > 1; }
       const maxD = SPEED.sprint * 1.15 * 1.25 * dt + .6; let dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), bad = false; if (d > maxD) { dx *= maxD / d; dz *= maxD / d; bad = true; }
-      const [nx, nz] = moveBody(this.T, p.x, p.z, p.x + dx, p.z + dz, .4); if (Math.hypot(nx - x, nz - z) > .9) bad = true;
+      const [nx, nz] = moveBody(this.T, p.x, p.z, p.x + dx, p.z + dz, .4, PL_MOVE); if (Math.hypot(nx - x, nz - z) > .9) bad = true;
       const v = Math.hypot(nx - p.x, nz - p.z) / dt; p.mv += (v - p.mv) * .5; if (v < .05) p.mv *= .5; p.x = nx; p.z = nz; const sx = p.x, sz = p.z; settle(this.T, p, dt); if (Math.hypot(p.x - sx, p.z - sz) > .5) bad = true; this.placeEye(p); return bad; }
     // climb into the nearest stand, or climb down
     climb(pid) { const p = this.players[pid]; if (!p || p.down || this.over) return false; const T = this.T;
@@ -349,7 +350,8 @@
     checkEnd() {
       if (this.over) return; const h = this.hunt;
       if (this.mode !== 'versus' && h.t !== 'survival' && this.goalsDone()) return this.finish(true, 'complete');
-      if (this.t >= this.timeLimit) { if (this.mode === 'versus') return this.finish(true, 'time'); return this.finish(h.t === 'survival', h.t === 'survival' ? 'survived' : 'timeout'); }
+      if (this.mode === 'versus' && this.t >= this.timeLimit) return this.finish(true, 'time');
+      if (this.mode !== 'versus' && h.t === 'survival' && h.waves && this.waveIdx >= h.waves.length && !this.dinos.some(d => d.wave && d.st !== 'dead')) return this.finish(true, 'survived');
       const pl = Object.values(this.players); if (pl.length && pl.every(p => p.down) && this.mode !== 'versus') return this.finish(false, 'killed');
     }
     finish(win, reason) { this.over = true; const ps = {}; for (const id in this.players) { const p = this.players[id]; ps[id] = { name: p.name, score: p.score, kills: p.kills, shots: p.shots, hits: p.hits, weak: p.weak, cash: p.cash, xp: p.xp, deaths: p.deaths }; }
@@ -365,9 +367,13 @@
       // boss arrival
       if (this.bossT != null && this.bossT > 0) { this.bossT -= dt; if (this.bossT <= 0) { const bd = this.spawn(this.hunt.boss.sp, { boss: this.hunt.boss, minR: 170, maxR: 230 }); this.emit({ k: 'boss', id: bd.id, name: bd.bossName }); this.emit({ k: 'roar', id: bd.id }); } }
       // survival waves
-      if (this.hunt.t === 'survival' && this.hunt.waves && this.mode !== 'versus') { const per = this.timeLimit / (this.hunt.waves.length + 1);
-        while (this.waveIdx < this.hunt.waves.length && this.t >= per * (this.waveIdx + 1) - per * .7) { const [sp, n] = this.hunt.waves[this.waveIdx]; const cnt = Math.round(n * (this.hpScale > 1 ? 1.3 : 1));
-          for (let i = 0; i < cnt; i++) this.spawn(sp, { aggro: true, minR: 110, maxR: 180 }); this.waveIdx++; this.emit({ k: 'wave', n: this.waveIdx, of: this.hunt.waves.length }); } }
+      if (this.hunt.t === 'survival' && this.hunt.waves && this.mode !== 'versus') { // the next wave comes a few seconds after the last one is down
+        for (const d of this.dinos) if (d.wave && d.st !== 'dead' && this.t - d.waveT > 75) { // a straggler that never closed in breaks off, so a wave can always end
+          let nd = 1e9; for (const p of Object.values(this.players)) if (!p.down) nd = Math.min(nd, Math.hypot(p.x - d.x, p.z - d.z)); if (nd > 25) { d.wave = 0; d.aggro = false; d.st = 'flee'; d.timer = 0; } }
+        if (this.waveIdx < this.hunt.waves.length && !this.dinos.some(d => d.wave && d.st !== 'dead')) { if (this.waveAt == null) this.waveAt = this.t + (this.waveIdx ? 6 : 8);
+          if (this.t >= this.waveAt) { this.waveAt = null; const [sp, n] = this.hunt.waves[this.waveIdx]; const cnt = Math.round(n * (this.hpScale > 1 ? 1.3 : 1));
+            for (let i = 0; i < cnt; i++) { const w = this.spawn(sp, { aggro: true, minR: 110, maxR: 180 }); if (w) { w.wave = 1; w.waveT = this.t; } } this.waveIdx++; this.emit({ k: 'wave', n: this.waveIdx, of: this.hunt.waves.length }); } }
+        if (this.waveIdx >= this.hunt.waves.length) this.checkEnd(); }
       else if (this.hunt.t === 'survival' && this.mode === 'versus') { /* versus on survival map: keep pressure */ if (this.dinos.filter(d => d.st !== 'dead').length < 4) this.spawn(this.hunt.spawn[0][0], { aggro: true }); }
       // respawns
       for (let i = this.respawnQ.length - 1; i >= 0; i--) { const r = this.respawnQ[i]; if (this.t >= r.at) { this.respawnQ.splice(i, 1); this.spawn(r.sp, { trophy: r.trophy, minR: 140, maxR: 300 }); } }
@@ -474,7 +480,7 @@
       dn.x = nx; dn.z = nz; dn.y = T.h(nx, nz);
     }
     // compact network snapshot
-    snapshot() { return { t: +this.t.toFixed(2), tl: this.timeLimit, d: this.dinos.map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
+    snapshot() { return { t: +this.t.toFixed(2), tl: isFinite(this.timeLimit) ? this.timeLimit : 0, d: this.dinos.map(d => [d.id, SP_IDS.indexOf(d.sp), +d.x.toFixed(2), +(d.y + (d.alt || 0)).toFixed(2), +d.z.toFixed(2), +d.h.toFixed(3), ST[d.st] | 0, Math.max(0, Math.round(d.hp / d.maxhp * 100)), (d.trophy ? 1 : 0) | (d.boss ? 2 : 0) | (d.enraged ? 4 : 0), +d.size.toFixed(2), +d.v.toFixed(1)]),
       p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have) }; }
     drainEvents() { const e = this.events; this.events = []; return e; }
   }

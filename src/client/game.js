@@ -15,7 +15,7 @@
     const loadout = save.loadout.filter(id => id && save.weapons[id]).map(id => ({ id, lv: save.weapons[id].lv || {}, W: D.wStats(id, save.weapons[id].lv), ammo: 0, reloadT: 0 }));
     loadout.forEach(w => w.ammo = w.W.mag);
     S = { hunt, mode: o.mode || 'solo', save, net: o.net || null, seed, T, me, players, region, loadout, cur: 0, yaw: 0, pitch: -.04, hp: 100, down: false,
-      scoped: false, zoomF: 0, firing: false, nextShot: 0, recoil: 0, adrenT: 0, xrayT: 0, t: 0, paused: false, rows: [], snaps: [], pl: [], goals: hunt.goal.map(() => 0), timeLeft: 0, tl: hunt.time || 180,
+      scoped: false, zoomF: 0, firing: false, nextShot: 0, recoil: 0, adrenT: 0, xrayT: 0, t: 0, paused: false, rows: [], snaps: [], pl: [], goals: hunt.goal.map(() => 0), timeLeft: 0, tl: 0,
       lastAim: 0, onEnd: o.onEnd, ended: false, kills: 0, msgs: [], bossId: null, beatT: 0, shake: 0, stats: { shots: 0 }, joy: { x: 0, y: 0, id: null }, crouch: false, sprint: false, eyeOff: 0, stepT: 0, perf: { n: 0, sum: 0, t0: 0 } };
     if (!S.net) { S.match = new SIM.Match({ hunt: hunt.id, mode: 'solo', seed, players }); S.lp = S.match.players[me]; }
     else { // local predicted hunter, moved with the same shared code the server validates with
@@ -238,7 +238,8 @@
     WR.setView({ x: lp.x, y: camY, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov());
     const w = S.loadout[S.cur]; WR.updateViewModel(rdt, S.t, !(S.scoped && w.W.zoom >= 2.2) && !S.down, w.reloadT > 0 ? 1 - w.reloadT / (w.relTot || 1) : 0, { speed: lp.mv, sprint: lp.sprint, crouch: lp.crouch }, S.scoped && w.W.zoom < 2.2); WR.updateFx(dt); WR.render();
     // HUD
-    const left = Math.max(0, tl - tnow); S.timeLeft = left; const tEl = $('#hTimer'); tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', left < 20);
+    const left = tl > 0 ? Math.max(0, tl - tnow) : 0; S.timeLeft = left; const tEl = $('#hTimer'); tEl.classList.toggle('hidden', !(tl > 0)); // only versus races show a clock
+    if (tl > 0) tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', tl > 0 && left < 20);
     $('#hpFill').style.width = Math.max(0, S.hp) + '%'; $('#hpTxt').textContent = Math.max(0, Math.round(S.hp)); $('#hpFill').className = S.hp < 30 ? 'low' : '';
     $('#staFill').style.width = lp.sta + '%'; $('#bSprint').classList.toggle('on', !!S.sprint); $('#bCrouch').classList.toggle('on', !!S.crouch);
     S.cbT = (S.cbT || 0) - raw; if (S.cbT <= 0) { S.cbT = .25; const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', !inSt && ns < 0); cb.textContent = inSt ? 'Climb down' : 'Climb stand';

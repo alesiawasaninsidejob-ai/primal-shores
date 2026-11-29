@@ -26,7 +26,7 @@
   // ---------- icons ----------
   const ICON = { sniper: 'M2 13h30l4-2h18v3H36l-3 2h-6l-2 5h-5l1-5H2z M18 9h12v3H18z', assault: 'M4 12h28l3-2h17v3H35l-1 1h-4l-1 7h-5l2-6h-6l-2 4h-4l1-4H4z M12 9h10v2H12z', shotgun: 'M3 12h26l3-1h22v4H30l-4 1h-5l-2 4h-6l2-4H3z', bow: 'M10 2c12 6 12 22 0 28 M10 2v28 M4 16h40 l-4-2 v4z', heavy: 'M2 10h44v6H2z M20 16h6v6h-6z M46 9h6v8h-6z M10 7h8v3h-8z' };
   const wIcon = (cls) => `<svg viewBox="0 0 56 32" class="wicon"><path d="${ICON[cls]}" fill="currentColor" stroke="currentColor" stroke-width="${cls === 'bow' ? 2 : 0}" fill-opacity="${cls === 'bow' ? 0 : 1}"/></svg>`;
-  const TYPE_IC = { kill: '🎯', trophy: '🏆', timed: '⏱', survival: '🛡', boss: '💀' };
+  const TYPE_IC = { kill: '🎯', trophy: '🏆', cull: '🦴', survival: '🛡', boss: '💀' };
   // ---------- title ----------
   RENDER.title = () => { menuScene(bestRegion()); dailyCheck(); };
   function bestRegion() { let r = 0; D.REGIONS.forEach((R, i) => { if (regionOpen(i)) r = i; }); return r; }
@@ -56,10 +56,10 @@
   let briefHunt = null;
   function brief(h) { briefHunt = h; show('brief'); }
   RENDER.brief = () => { const h = briefHunt; if (!h) return show('map'); const s = save.hunts[h.id] || {}, R = D.REGIONS.find(r => r.id === h.region);
-    const goals = h.t === 'survival' ? [`Survive ${h.time}s (${h.waves.length} waves)`] : h.goal.map(g => { const sp = g.sp[0] === '*' ? { '*any': 'any dinosaur', '*herb': 'herbivores', '*carn': 'predators' }[g.sp] : D.SPECIES[g.sp].name; return `${g.boss ? 'Defeat ' + h.boss.name + ' (' + sp + ')' : (g.trophy ? 'Trophy: ' : 'Kill ') + (g.boss ? '' : g.n + ' × ' + sp)}${g.req === 'weak' ? ' — head or heart kills' : g.req === 'head' ? ' — headshots' : ''}`; });
+    const goals = h.t === 'survival' ? [`Survive all ${h.waves.length} waves`] : h.goal.map(g => { const sp = g.sp[0] === '*' ? { '*any': 'any dinosaur', '*herb': 'herbivores', '*carn': 'predators' }[g.sp] : D.SPECIES[g.sp].name; return `${g.boss ? 'Defeat ' + h.boss.name + ' (' + sp + ')' : (g.trophy ? 'Trophy: ' : 'Kill ') + (g.boss ? '' : g.n + ' × ' + sp)}${g.req === 'weak' ? ' — head or heart kills' : g.req === 'head' ? ' — headshots' : ''}`; });
     const species = [...new Set(h.spawn.map(s => s[0]).concat(h.boss ? [h.boss.sp] : []).concat(h.waves ? h.waves.map(w => w[0]) : []))];
     $('#s-brief').innerHTML = `<div class="hdr"><button class="back" data-go="map">‹</button><h1>${TYPE_IC[h.t]} ${esc(h.name)}</h1></div>
-     <div class="briefgrid"><div class="card"><p class="dim">${R.name} · ${h.t.toUpperCase()}${h.time && h.t !== 'kill' && h.t !== 'trophy' ? ' · ' + h.time + 's' : ''}</p><p>${esc(h.brief)}</p><h3>Objectives</h3><ul>${goals.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
+     <div class="briefgrid"><div class="card"><p class="dim">${R.name} · ${h.t.toUpperCase()} · no time limit</p><p>${esc(h.brief)}</p><h3>Objectives</h3><ul>${goals.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
       <h3>Wildlife</h3><div class="chips">${species.map(sp => `<span class="chip ${D.HERB[sp] ? 'herb' : 'carn'}">${D.SPECIES[sp].name}</span>`).join('')}</div>
       <h3>Rewards</h3><p>${money(h.reward.cash)} · <i class="amb"></i>${h.reward.amber}${s.done ? '' : ' (×2 first clear)'} · ${h.reward.xp} XP · plus kill bounties</p><p class="dim">Best: ${'★'.repeat(s.stars || 0)}${'☆'.repeat(3 - (s.stars || 0))} — ★ clear · ★ 55%+ accuracy · ★ half your kills clean (head/heart)</p></div>
      <div class="card"><h3>Loadout</h3><div class="slots">${[0, 1, 2].map(i => { const id = save.loadout[i], W = id && D.WEAPONS[id]; return `<button class="slot" data-s="${i}">${W ? wIcon(W.cls) + `<b>${W.name}</b>` : '<b>— empty —</b>'}<small>Slot ${i + 1} · tap to change</small></button>`; }).join('')}</div>
