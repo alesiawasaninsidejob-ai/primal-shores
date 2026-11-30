@@ -194,6 +194,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
 
 .menu .btn.unlock{font-size:12px;padding:9px 12px;border-style:dashed;color:var(--gold2)}.menu .btn.unlock.done{opacity:.55;border-style:solid;color:var(--dim);cursor:default}
 @media (orientation:landscape) and (max-height:500px){.menu .btn{padding:6px;margin:3px 0;font-size:13px}.menu .btn.big{padding:8px}.menu .btn.unlock{padding:5px;font-size:11px}}
+.hud-move .jrow{display:flex;gap:6px;justify-content:center}.hud-move .jrow .ibtn.wide{padding:0 12px}
 </style>
 </head><body>
 <canvas id="gl"></canvas>
@@ -499,7 +500,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
   // ---------- jeeps ----------
   // body = two circles (front / rear axle); same terrain rules as hunters: sub-stepped (<= .25 m), climb limit, deep-water
   // block, obstacles and the map edge. A blocked jeep stops dead (bounces back a little) instead of passing through.
-  const JEEP = { r: 1.05, axle: 1.15, maxV: 17, revV: 5.5, acc: 6.5, brake: 15, drag: .35, roll: 1.2, turn: 1.05, maxSlope: .8, deep: .75, wade: WATER - .3, hp: 220, seatY: 1.8, enterR: 4.6 };
+  const JEEP = { r: 1.05, axle: 1.15, maxV: 100 / 3.6, revV: 6, acc: 8.5, brake: 17, drag: .1, roll: 1.4, turn: 1.15, mass: 1600, maxSlope: .8, deep: .75, wade: WATER - .3, hp: 220, seatY: 1.8, enterR: 4.6 };
   function jeepPts(x, z, h) { const c = Math.cos(h) * JEEP.axle, s = Math.sin(h) * JEEP.axle; return [[x + c, z + s], [x - c, z - s]]; }
   function jeepFree(T, x, z, h, ox, oz, dinos) { // can the jeep body sit at (x,z,h) having come from (ox,oz)?
     if (Math.hypot(x, z) > PLAY_R - 2) return false; const pts = jeepPts(x, z, h), o0 = jeepPts(ox, oz, h);
@@ -508,21 +509,22 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
       for (const o of T.near(px, pz) || []) if (Math.hypot(px - o.x, pz - o.z) < o.r + JEEP.r) return false; }
     for (const o of T.near(x, z) || []) if (Math.hypot(x - o.x, z - o.z) < o.r + JEEP.r) return false; // middle of the body too
     const hf = T.h(pts[0][0], pts[0][1]), hb = T.h(pts[1][0], pts[1][1]); if (Math.abs(hf - hb) / (2 * JEEP.axle) > 1.15) return false; // would stand on its nose / tail on a cliff
-    if (dinos) for (const d of dinos) { if (d.st === 'dead' || d.alt > 2) continue; const br = Math.min(1.6, Math.max(.45, body(d.sp, d.size).H * .32)); if (Math.abs(d.x - x) + Math.abs(d.z - z) > 12) continue; for (const [px, pz] of pts) if (Math.hypot(px - d.x, pz - d.z) < br + JEEP.r * .8) return 'dino'; }
+    if (dinos) for (const d of dinos) { if (d.st === 'dead' || d.alt > 2) continue; const br = Math.min(1.6, Math.max(.45, body(d.sp, d.size).H * .32)); if (Math.abs(d.x - x) + Math.abs(d.z - z) > 12) continue; for (const [px, pz] of pts) if (Math.hypot(px - d.x, pz - d.z) < br + JEEP.r * .8) { jeepFree.dino = d; return 'dino'; } }
     return true; }
   function jeepPose(T, j) { const [f, b] = jeepPts(j.x, j.z, j.h), hf = T.h(f[0], f[1]), hb = T.h(b[0], b[1]); const sx = -Math.sin(j.h) * .9, sz = Math.cos(j.h) * .9, hl = T.h(j.x + sx, j.z + sz), hr = T.h(j.x - sx, j.z - sz);
     j.y = Math.max((hf + hb) / 2, Math.min(hf, hb) + .1, WATER - JEEP.deep); j.pitch = Math.atan2(hf - hb, 2 * JEEP.axle); j.roll = Math.atan2(hl - hr, 1.8); }
   // advance a jeep one tick from its driver's input; returns impact speed if it hit something
-  function driveJeep(T, j, inp, dt, dinos) { inp = inp || {}; const th = Math.max(-1, Math.min(1, +inp.th || 0)), st = Math.max(-1, Math.min(1, +inp.st || 0)), br = !!inp.b;
+  function driveJeep(T, j, inp, dt, dinos, ram) { inp = inp || {}; const th = Math.max(-1, Math.min(1, +inp.th || 0)), st = Math.max(-1, Math.min(1, +inp.st || 0)), br = !!inp.b;
     const wade = T.h(j.x, j.z) < JEEP.wade, top = JEEP.maxV * (wade ? .45 : 1), slope = (T.h(...jeepPts(j.x, j.z, j.h)[0]) - T.h(...jeepPts(j.x, j.z, j.h)[1])) / (2 * JEEP.axle);
     if (br) j.v -= Math.sign(j.v) * Math.min(Math.abs(j.v), JEEP.brake * dt);
-    else if (th > 0) j.v += (j.v < 0 ? JEEP.brake : JEEP.acc) * th * dt; else if (th < 0) j.v += (j.v > 0 ? -JEEP.brake : -JEEP.acc * .7) * -th * dt;
+    else if (th > 0) j.v += (j.v < 0 ? JEEP.brake : JEEP.acc * (1 - .55 * Math.max(0, j.v) / JEEP.maxV)) * th * dt; // pulls hard off the line, tapers near 100 km/h else if (th < 0) j.v += (j.v > 0 ? -JEEP.brake : -JEEP.acc * .7) * -th * dt;
     else j.v -= Math.sign(j.v) * Math.min(Math.abs(j.v), JEEP.roll * dt);
     j.v -= j.v * JEEP.drag * dt * (wade ? 4 : 1) + slope * 4.5 * dt; j.v = Math.max(-JEEP.revV, Math.min(top, j.v)); if (Math.abs(j.v) < .02 && !th) j.v = 0;
-    { const nh = j.h + st * JEEP.turn * Math.max(-1, Math.min(1, j.v / 4)) * Math.min(dt, .1) * Math.max(1, dt / .1) * (1 - Math.min(.45, Math.abs(j.v) / 40)); if (jeepFree(T, j.x, j.z, nh, j.x, j.z) === true) j.h = nh; } // never swing the body into a rock / wall
+    { const nh = j.h + st * JEEP.turn * Math.max(-1, Math.min(1, j.v / 4)) * Math.min(dt, .1) * Math.max(1, dt / .1) * (1 - Math.min(.58, Math.abs(j.v) / 48)); if (jeepFree(T, j.x, j.z, nh, j.x, j.z) === true) j.h = nh; } // never swing the body into a rock / wall
     const L = j.v * dt, n = Math.max(1, Math.ceil(Math.abs(L) / .25)); let hit = 0;
     for (let k = 0; k < n; k++) { const nx = j.x + Math.cos(j.h) * L / n, nz = j.z + Math.sin(j.h) * L / n, ok = jeepFree(T, nx, nz, j.h, j.x, j.z, dinos);
-      if (ok === true) { j.x = nx; j.z = nz; } else { hit = Math.abs(j.v); j.v = ok === 'dino' ? j.v * .25 : -j.v * .2; if (ok !== true) j.hitDino = ok === 'dino'; break; } }
+      if (ok === 'dino' && ram) { const r = ram(jeepFree.dino, Math.abs(j.v)); if (r === 'through' && jeepFree(T, nx, nz, j.h, j.x, j.z, dinos) === true) { j.x = nx; j.z = nz; continue; } if (r === 'bounce') { j.hitDino = true; break; } }
+      if (ok === true) { j.x = nx; j.z = nz; } else { hit = ok === 'dino' ? 0 : Math.abs(j.v); j.v = ok === 'dino' ? j.v * .25 : -j.v * .2; j.hitDino = ok === 'dino'; break; } }
     if (jeepFree(T, j.x, j.z, j.h, j.x, j.z) !== true) jeepUnstick(T, j);
     jeepPose(T, j); return hit; }
   function jeepUnstick(T, j) { // safety net: a jeep that somehow overlaps a rock / cliff / deep water is moved to the nearest free spot
@@ -539,6 +541,13 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
     const bad = !isFinite(p.x) || !isFinite(p.z) || T.h(p.x, p.z) < WATER - 1.15 || Math.hypot(p.x, p.z) > PLAY_R + .5 || (T.near(p.x, p.z) || []).some(o => o.t !== 2 && Math.hypot(p.x - o.x, p.z - o.z) < o.r * .9);
     if (bad && p.safe) { p.x = p.safe[0]; p.z = p.safe[1]; if (api.trace) api.trace.push(['snap', p.x, p.z]); } else if (!bad) p.safe = [p.x, p.z]; }
   function rockTop(o) { return o.s * .66; }
+  // third-person chase camera behind a jeep: orbits with the view yaw / pitch, then is pulled in towards the jeep wherever
+  // terrain, a rock or a trunk would come between them (never inside a hill) and kept above the ground / water.
+  function chaseCam(T, j, yaw, pitch, dist) { dist = dist || 7.5; const F = [j.x, j.y + 2.3, j.z], el = Math.max(-.05, Math.min(1.1, .3 - pitch * .7)), ce = Math.cos(el);
+    const D = [-ce * Math.cos(yaw), Math.sin(el), -ce * Math.sin(yaw)]; let L = 0;
+    const bad = (x, y, z) => { if (y < camFloor(T, x, z)) return true; for (const o of T.near(x, z) || []) { if (o.t === 2 || o.t === 4) continue; if (Math.hypot(x - o.x, z - o.z) < o.r + .45 && y < o.y + Math.max(o.ht || 0, o.s ? rockTop(o) : 0) + .5) return true; } return false; };
+    let hit = false; for (let t = .25; t < dist + .25 - 1e-6; t += .25) { const u = Math.min(t, dist); if (bad(F[0] + D[0] * u, F[1] + D[1] * u, F[2] + D[2] * u)) { hit = true; break; } L = u; }
+    if (hit) L = Math.max(0, L - .3); const x = F[0] + D[0] * L, z = F[2] + D[2] * L; return { x, y: Math.max(F[1] + D[1] * L, camFloor(T, x, z)), z, dist: L }; }
   // ray vs tree trunks, rocks, stand legs and landmark parts (2D circles with a height range)
   function rayObs(T, o, d, maxT) { let best = Infinity; const seen = new Set(), hl = Math.hypot(d[0], d[2]); if (hl < 1e-4) return best;
     for (let t = 0; t <= maxT + CELL; t += CELL * .5) { const L = T.near(o[0] + d[0] * Math.min(t, maxT), o[2] + d[2] * Math.min(t, maxT)); if (!L) continue;
@@ -723,12 +732,26 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
     jeepStep(dt) { const T = this.T;
       for (const j of this.jeeps) { const dv = j.drv != null ? this.players[j.drv] : null; if (dv && (dv.down || dv.veh !== j.id)) { j.drv = null; j.inp = { th: 0, st: 0, b: 0 }; }
         const pv = j.pas != null ? this.players[j.pas] : null; if (pv && (pv.veh !== j.id)) j.pas = null;
-        if (j.hp > 0 && (j.v !== 0 || j.drv != null)) { const hit = driveJeep(T, j, j.drv != null ? j.inp : { b: 1 }, dt, this.dinos); if (hit > 7) { j.hp -= (hit - 7) * 4; this.emit({ k: 'crash', j: j.id, v: +hit.toFixed(1) }); } }
+        if (j.hp > 0 && (j.v !== 0 || j.drv != null)) { if (j.drv != null) j.lastDrv = j.drv; const hit = driveJeep(T, j, j.drv != null ? j.inp : { b: 1 }, dt, this.dinos, (d, v) => this.ram(j, d, v)); if (hit > 7) { j.hp -= (hit - 7) * 4; this.emit({ k: 'crash', j: j.id, v: +hit.toFixed(1) }); } }
         // engine noise: the louder the faster; herds bolt, predators come looking for the driver
         if (j.drv != null && j.hp > 0 && (j.noiseT -= dt) <= 0) { j.noiseT = .5; const R = 45 + Math.abs(j.v) * 6; this.alarm(j.x, j.z, R * (Math.abs(j.v) > 2 ? 1 : .5), j.drv);
           for (const d of this.dinos) if (d.st !== 'dead' && SPECIES[d.sp].beh === 'aggressive' && Math.hypot(d.x - j.x, d.z - j.z) < R * 1.6) { d.aware = Math.max(d.aware || 0, 1.1); d.sus = j.drv; d.susX = j.x; d.susZ = j.z; } }
         if (j.hp <= 0 && !j.wreck) { j.wreck = 1; j.hp = 0; j.v = 0; this.emit({ k: 'wreck', j: j.id }); for (const id of [j.drv, j.pas]) if (id != null) this.useJeep(id, 'exit'); }
         for (const id of [j.drv, j.pas]) if (id != null && this.players[id]) this.placeSeat(this.players[id], j); } }
+    // jeep vs dinosaur: damage from impact energy split by mass. Light animals are knocked aside (or killed) and the jeep keeps
+    // going; heavy ones stop it dead, get shoved a little and dent the jeep. Ram kills pay the driver (no weak-spot bonus).
+    ram(j, d, v) { if (d.st === 'dead') return 'through'; if (v < 2.5 || (d.ramT || 0) > this.t) return 'block'; d.ramT = this.t + .6;
+      const mj = JEEP.mass, kg = d.kg, share = mj / (mj + kg), dmg = Math.round(v * v * 2.2 * share * (.6 + .4 * Math.min(1, kg / 1000))), jd = Math.round(v * v * (kg / (mj + kg)) * .12);
+      const pid = j.drv != null ? j.drv : (j.lastDrv != null ? j.lastDrv : null), c = Math.cos(j.h), s = Math.sin(j.h), side = Math.sign(-s * (d.x - j.x) + c * (d.z - j.z)) || 1, b = body(d.sp, d.size);
+      const pt = [d.x - c * .4, d.y + b.H * .9, d.z - s * .4]; const hp0 = d.hp; this.damage(d, dmg, 'ram', pid, pt, null); const killed = d.st === 'dead';
+      this.emit({ k: 'ram', j: j.id, id: d.id, p: pid, v: +v.toFixed(1), dmg, kill: killed ? 1 : 0, jd, sp: d.sp });
+      if (jd > 0) { j.hp -= jd; if (jd >= 4) this.emit({ k: 'jeephit', j: j.id, by: d.id, hp: Math.max(0, Math.round(j.hp)), ram: 1 }); }
+      if (killed || kg < 1000) { if (!killed) { const k = Math.min(1, hp0 / Math.max(1, dmg)); const push = (Math.min(1.6, Math.max(.45, b.H * .32)) + JEEP.r + .6);
+          for (const f of [1, .6, -1]) { const nx = d.x - s * side * push * f + c * v * .08, nz = d.z + c * side * push * f + s * v * .08, q = pushOut(this.T, nx, nz, 1); if (this.T.h(q[0], q[1]) > WATER - .6 && Math.hypot(q[0], q[1]) < PLAY_R) { d.x = q[0]; d.z = q[1]; d.y = this.T.h(q[0], q[1]); break; } }
+          d.stagger = 1 + .5 * k; d.h = Math.atan2(c * side, -s * side); }
+        j.v *= 1 - .6 * kg / (mj + kg); return 'through'; }
+      j.v = -Math.sign(j.v) * Math.min(3, v * .15); const sh = Math.min(.8, mj / kg * .9 + .1), q = pushOut(this.T, d.x + c * sh, d.z + s * sh, 1); if (this.T.h(q[0], q[1]) > WATER - .6) { d.x = q[0]; d.z = q[1]; }
+      d.stagger = Math.max(d.stagger || 0, .4); return 'bounce'; }
     spawnHerd(sp, n) { const T = this.T, c = T.camp; let at = null;
       for (let k = 0; k < 120 && !at; k++) { const a = this.rng() * 6.283, r = 140 + this.rng() * 230, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (Math.hypot(x, z) > PLAY_R - 90) continue;
         let ok = 0; for (let j = 0; j < 9; j++) { const qx = x + Math.cos(j) * 14, qz = z + Math.sin(j) * 14; if (T.h(qx, qz) > WATER + .8 && T.slope(qx, qz) < .7) ok++; } if (ok >= 8) at = [x, z]; }
@@ -971,7 +994,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
       p: Object.values(this.players).map(p => [p.id, +p.yaw.toFixed(3), +p.pitch.toFixed(3), p.stand, Math.round(p.hp), p.score, p.down > 0 ? 1 : 0, p.kills.length, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), (p.crouch ? 1 : 0) | (p.sprint ? 2 : 0) | (p.hide ? 4 : 0) | (p.veh != null ? 8 : 0), +p.mv.toFixed(1)]), g: this.goals.map(g => g.have), j: this.jeeps.map(j => [j.id, +j.x.toFixed(2), +j.y.toFixed(2), +j.z.toFixed(2), +j.h.toFixed(3), +j.pitch.toFixed(3), +j.roll.toFixed(3), +j.v.toFixed(1), j.drv == null ? -1 : j.drv, j.pas == null ? -1 : j.pas, Math.round(j.hp)]) }; }
     drainEvents() { const e = this.events; this.events = []; return e; }
   }
-  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, killCash, JEEP, driveJeep, jeepFree, jeepPose, seatPos, camFloor, settle, rockTop, grad, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
+  const api = { mulberry, strSeed, terrain, body, rayDino, rayTerrain, rayObs, moveBody, pushOut, killCash, JEEP, driveJeep, jeepFree, jeepPose, seatPos, chaseCam, camFloor, settle, rockTop, grad, spreadDirs, partMult, Match, ST, SP_IDS, huntById, T_HALF, T_SIZE, PLAY_R, WATER, SPEED, angDiff };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PS_SIM = api;
 })(typeof self !== 'undefined' ? self : this);
 
@@ -1717,13 +1740,35 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
       if (!w) { const sp = SPI[spi]; const m = M.makeDino(sp, size); m.sp = sp; m.id = id; m.size = size; scene.add(m.root); m.xr.visible = xrayOn; views.set(id, m); w = m; w.st = st;
         if (flags & 3) { const mk = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: flags & 2 ? 0xff3030 : 0xffd040, fog: false, depthTest: false, transparent: true, opacity: .9, toneMapped: false })); mk.renderOrder = 11; mk.position.y = w.B.H * 2.4 + 2; mk.scale.setScalar(Math.max(1, w.B.H * .4)); w.root.add(mk); w.marker = mk; } }
       w.root.position.set(x, y, z); w.root.rotation.y = -h; w.hp = hp; w.flags = flags; w.vel = v;
+      if (w.flinchT > 0) { w.flinchT = Math.max(0, w.flinchT - dt * 4); const e = w.flinchT / (w.flinchK || 1), q = e * e * Math.min(1, w.flinchK); w.root.rotation.z = q * .16 * w.flinchDir; if (st !== 5) w.root.rotation.x = -q * .08 * w.flinchDir; } else if (st !== 5 && (w.root.rotation.z || w.root.rotation.x)) { w.root.rotation.z = 0; w.root.rotation.x = 0; }
       if (st !== w.st) { w.prevSt = w.st; w.st = st; if (st === 3 && w.prevSt !== 4) w.roarT = 1.4; if (W.onState) W.onState(w, st); }
-      const camD = camera.position.distanceTo(w.root.position); w.root.visible = camD < Q.treeFar + 80;
+      const camD = camera.position.distanceTo(w.root.position); w.root.visible = camD < Q.treeFar + 80; hpBar(w, hp, camD);
       if (st === 5) { w.deadT = (w.deadT || 0) + dt; const f = Math.min(1, w.deadT / 1.1), e = f * f * (3 - 2 * f); w.root.rotation.x = e * 1.5 * (w.id % 2 ? 1 : -1); w.root.position.y = y + Math.sin(e * Math.PI) * w.B.H * .12 - e * w.B.H * .05;
         if (f < 1) { M.animDino(w, 0, 0, dt, t); w.legs.forEach(L => { L.hip.rotation.z += (.9 - L.hip.rotation.z) * e * .2; }); w.neckIdx.forEach(b => w.bones[b].rotation.z += (-.25 - w.bones[b].rotation.z) * e * .3); if (w.jaw) w.jaw.rotation.z = -.4 * e; }
         if (w.marker) w.marker.visible = false; w.xr.visible = false; w.ghost.visible = false; }
       else { const ev = (flags & 8) ? (camD < 35 ? 1 : 3) : (camD < 260 ? 1 : 2); if (ev === 1 || ((W.frameN + id) % ev) === 0) M.animDino(w, st, v, dt * ev, t); if (w.marker) { w.marker.rotation.y += dt * 2; w.marker.position.y = w.B.H * 2.4 + 2 + Math.sin(t * 3) * .3; } w.xr.visible = xrayOn; w.ghost.visible = xrayOn; } }
     for (const [id, w] of views) if (!seen.has(id)) { scene.remove(w.root); views.delete(id); } }
+  // ---------- hit damage: wound decals stuck to the body where the bullet hit, a flinch, and a health bar over hurt dinos ----------
+  const woundGeo = new THREE.SphereGeometry(.5, 10, 6), woundM = new THREE.MeshStandardMaterial({ color: 0x5c0505, roughness: .3, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }),
+    woundCore = new THREE.MeshStandardMaterial({ color: 0x1c0101, roughness: .55 }), _wv = new THREE.Vector3(), _wn = new THREE.Vector3(), _wb = new THREE.Vector3();
+  function wound(w, pt, part, dmg) { if (!w || !w.root || part === 'armor') return; w.root.updateMatrixWorld(true); _wv.set(pt[0], pt[1], pt[2]);
+    const anchors = w.bones.slice(); for (const L of w.legs || []) { if (L.hip) anchors.push(L.hip); if (L.knee) anchors.push(L.knee); }
+    let best = null, bd = Infinity; for (const a of anchors) { a.getWorldPosition(_wb); const d = _wb.distanceToSquared(_wv); if (d < bd) { bd = d; best = a; } } if (!best) return;
+    best.getWorldPosition(_wb); _wn.copy(_wv).sub(_wb); if (_wn.lengthSq() < 1e-6) _wn.set(0, 1, 0); _wn.normalize();
+    const big = part === 'ram' ? 1.6 : 1, sz = Math.min(.42, .11 + (dmg || 40) / 900) * Math.max(.75, Math.min(2.2, w.B.H * .32)) * big;
+    const g = new THREE.Group(), outer = new THREE.Mesh(woundGeo, woundM), core = new THREE.Mesh(woundGeo, woundCore); outer.scale.set(sz * (1.2 + Math.random() * .5), sz, sz * .22); core.scale.set(sz * .42, sz * .42, sz * .3); core.position.z = sz * .03; g.add(outer, core);
+    if (part !== 'ram') { const drip = new THREE.Mesh(woundGeo, woundM); drip.scale.set(sz * .25, sz * (1 + Math.random()), sz * .12); drip.position.set(0, -sz * .8, 0); g.add(drip); }
+    best.add(g); g.position.copy(best.worldToLocal(_wv.clone().addScaledVector(_wn, -.02))); g.lookAt(_wv.clone().add(_wn)); g.rotateZ(Math.random() * 6.28); g.updateMatrix();
+    (w.wounds = w.wounds || []).push(g); if (w.wounds.length > 14) { const o = w.wounds.shift(); o.parent && o.parent.remove(o); } }
+  function flinch(w, k) { if (!w) return; w.flinchT = Math.min(1.6, Math.max(w.flinchT || 0, k || .6)); w.flinchK = w.flinchT; w.flinchDir = Math.random() < .5 ? -1 : 1; }
+  const barBgM = new THREE.SpriteMaterial({ color: 0x000000, opacity: .6, transparent: true, depthTest: false, fog: false, toneMapped: false });
+  function hpBar(w, hp, camD) { const show = hp < 100 && hp > 0 && w.st !== 5 && camD < 110 && !(w.flags & 8 && camD > 70);
+    if (!show) { if (w.bar) w.bar.visible = false; return; }
+    if (!w.bar) { const g = new THREE.Group(), bg = new THREE.Sprite(barBgM), fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x40d040, depthTest: false, transparent: true, opacity: .95, fog: false, toneMapped: false })); bg.center.set(.5, .5); fill.center.set(0, .5);
+      bg.renderOrder = 12; fill.renderOrder = 13; g.add(bg, fill); g.bg = bg; g.fill = fill; w.root.add(g); w.bar = g; }
+    const b = w.bar, W0 = Math.max(1.5, Math.min(4, w.B.H * .95)), H0 = W0 * .12, f = Math.max(0, Math.min(1, hp / 100)); b.visible = true;
+    b.position.set(0, w.B.H * 2.25 + .55 + (w.marker ? 1.4 : 0), 0); b.bg.scale.set(W0 + H0 * .5, H0 * 1.6, 1); b.fill.scale.set(Math.max(.001, W0 * f), H0, 1); b.fill.position.x = -W0 / 2;
+    b.fill.material.color.setHSL(f * .33, .85, .5); }
   // ---------- jeeps ----------
   const jeepViews = new Map();
   function syncJeeps(rows, dt, steer) { const seen = new Set();
@@ -1736,7 +1781,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
   function setXray(on) { xrayOn = on; for (const w of views.values()) { w.xr.visible = on && w.st !== 5; w.ghost.visible = on && w.st !== 5; } }
   function syncPlayers(list, me, dt) { const seen = new Set();
     for (const p of list) { if (p.id === me) continue; seen.add(p.id); let o = others.get(p.id);
-      if (!o) { o = M.hunterModel(p.color || 0x3a6a9a); const tag = nameTag(p.name); tag.position.y = 2.3; o.add(tag); scene.add(o); others.set(p.id, o); }
+      if (!o) { o = M.hunterModel(p.color || 0x3a6a9a); const tag = nameTag(p.name); tag.position.y = 2.3; tag.visible = !!p.name; o.add(tag); scene.add(o); others.set(p.id, o); }
       const crouch = !!(p.flags & 1) || !!(p.flags & 8), gy = p.stand >= 0 && W.T.stands[p.stand] ? W.T.stands[p.stand].g + 2.95 : p.y - (crouch ? 1.05 : 1.62);
       o.position.set(p.x, gy, p.z); o.rotation.y = -p.yaw; o.visible = !p.down; o.userData.anim(dt || .016, p.mv || 0, crouch, p.pitch); }
     for (const [id, o] of others) if (!seen.has(id)) { scene.remove(o); others.delete(id); } }
@@ -1819,7 +1864,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
       mComp.uniforms.t.value = rtMain.texture; mComp.uniforms.b.value = post.a.texture; mComp.uniforms.exposure.value = renderer.toneMappingExposure; fs(mComp, null); }
     else { renderer.setRenderTarget(null); renderer.render(scene, camera); if (vm && vm.visible) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene, W.vmCam); renderer.autoClear = true; } } }
   W.QP = QP; W.quality = () => quality;
-  Object.assign(W, { init, load, syncJeeps, clearJeeps, syncDinos, syncPlayers, setXray, blood, dust, tracer, boom, projectile, updateFx, muzzle, setViewModel, updateViewModel, setView, setStand, project, render, resize, setQuality, detectQuality, views, clearDinos, burst });
+  Object.assign(W, { wound, flinch, init, load, syncJeeps, clearJeeps, syncDinos, syncPlayers, setXray, blood, dust, tracer, boom, projectile, updateFx, muzzle, setViewModel, updateViewModel, setView, setStand, project, render, resize, setQuality, detectQuality, views, clearDinos, burst });
   window.PS_WORLD = W;
 })();
 
@@ -1874,6 +1919,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
       const tmp = new SIM.Match({ hunt: hunt.id, mode: 'coop', seed, herdScale: 0, players: players.map(p => ({ id: p.id, name: p.name })) }); S.lp = tmp.players[me]; S.mover = { T, players: { [me]: S.lp }, over: false, placeEye: SIM.Match.prototype.placeEye };
       S.mover.movePlayer = SIM.Match.prototype.movePlayer; }
     S.yaw = S.lp.yaw + Math.PI; // face out of camp
+    S.chase = !!(save.settings && save.settings.chaseCam);
     G.active = true; G.S = S; buildHud(); selectWeapon(0); AU.setMode('hunt', hunt.region); AU.boss = hunt.t === 'boss'; AU.tension = 0;
     msg(hunt.name, 'big'); setTimeout(() => S && msg(hunt.brief || '', 'sub'), 600); setTimeout(() => S && S.t < 12 && msg(isTouch() ? 'Left side: move  ·  Right side: look' : 'WASD move · Shift sprint · C crouch · E climb', 'sub'), 4200);
     last = performance.now(); if (!raf) raf = requestAnimationFrame(frame);
@@ -1896,7 +1942,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
       <button class="ibtn item" data-act="xray"><b>◉</b><span id="cXr">${it.xray}</span></button>
     </div>
     <div id="drive" class="drive hidden"><button id="bBrake" class="pedal brake">BRAKE<small>reverse</small></button><button id="bGas" class="pedal gas">GAS</button></div>
-    <div class="hud-move"><button id="bJeep" class="ibtn wide hidden" data-act="jeep">Enter jeep</button><button id="bSeat" class="ibtn wide hidden" data-act="seat">Swap seat</button><button id="bClimb" class="ibtn wide hidden" data-act="climb">Climb</button><div class="mrow"><button id="bCrouch" class="ibtn" data-act="crouch" aria-label="Crouch">⤓</button><button id="bSprint" class="ibtn" data-act="sprint" aria-label="Sprint">»</button></div><div class="sta"><i id="staFill"></i></div></div>
+    <div class="hud-move"><button id="bJeep" class="ibtn wide hidden" data-act="jeep">Enter jeep</button><div class="jrow"><button id="bSeat" class="ibtn wide hidden" data-act="seat">Swap seat</button><button id="bCam" class="ibtn wide hidden" data-act="cam" aria-label="Toggle camera">🎥 3rd person</button></div><button id="bClimb" class="ibtn wide hidden" data-act="climb">Climb</button><div class="mrow"><button id="bCrouch" class="ibtn" data-act="crouch" aria-label="Crouch">⤓</button><button id="bSprint" class="ibtn" data-act="sprint" aria-label="Sprint">»</button></div><div class="sta"><i id="staFill"></i></div></div>
     <div class="hud-right">
       <div id="zoomWrap" class="zoomwrap hidden"><input id="zoom" type="range" min="0" max="100" value="60" orient="vertical"><span id="zoomTxt">4x</span></div>
       <button class="ibtn wpn" data-act="switch"><span id="wName">Rifle</span><small id="wAmmo">5/5</small></button>
@@ -1925,6 +1971,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
     else if (a === 'sprint') { S.sprint = !S.sprint; S.sprintMoved = false; if (S.sprint) { S.crouch = false; S.scoped = false; updScope(); } AU.ui(); }
     else if (a === 'climb') climb();
     else if (a === 'jeep') { if (S.match) { if (S.match.useJeep(S.me)) AU.ui(); } else { S.net.send({ t: 'jeep' }); AU.ui(); } }
+    else if (a === 'cam') { S.chase = !S.chase; S.chD = 1.5; if (S.chase) { S.scoped = false; updScope(); } S.save.settings.chaseCam = S.chase; AU.ui(); }
     else if (a === 'seat') { if (S.match) S.match.swapSeat(S.me); else S.net.send({ t: 'jeep', a: 'seat' }); AU.ui(); }
     else if (a === 'medkit' || a === 'adren' || a === 'xray') useItem(a);
   }
@@ -1960,7 +2007,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
   const keys = {};
   window.addEventListener('keydown', e => { if (!S || e.repeat) return; keys[e.code] = 1; const k = e.code;
     if (k === 'Space' || k === 'KeyF') { S.firing = true; S.fireEdge = true; S.fireEdgeT = S.t; tryFire(); } else if (k === 'KeyZ') act('scope'); else if (k === 'KeyR') act('reload'); else if (k === 'KeyQ') act('switch');
-    else if (k === 'KeyE') act('climb'); else if (k === 'KeyG') act('jeep'); else if (k === 'KeyH') act('seat'); else if (k === 'KeyC' || k === 'ControlLeft') act('crouch'); else if (k === 'ShiftLeft' || k === 'ShiftRight') { S.sprint = true; S.crouch = false; }
+    else if (k === 'KeyE') act('climb'); else if (k === 'KeyG') act('jeep'); else if (k === 'KeyH') act('seat'); else if (k === 'KeyV') act('cam'); else if (k === 'KeyC' || k === 'ControlLeft') act('crouch'); else if (k === 'ShiftLeft' || k === 'ShiftRight') { S.sprint = true; S.crouch = false; }
     else if (k === 'Digit1') act('medkit'); else if (k === 'Digit2') act('adren'); else if (k === 'Digit3') act('xray'); else if (k === 'Escape') act('pause'); else if (k === 'ArrowLeft') S.yaw -= .1; else if (k === 'ArrowRight') S.yaw += .1; });
   window.addEventListener('keyup', e => { keys[e.code] = 0; if (!S) return; if (e.code === 'Space' || e.code === 'KeyF') S.firing = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') S.sprint = false; });
   window.addEventListener('wheel', e => { if (!S || !S.scoped) return; S.zoomF = Math.max(0, Math.min(1, S.zoomF - e.deltaY * .001)); $('#zoom').value = S.zoomF * 100; }, { passive: true });
@@ -1974,11 +2021,18 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
     return [a * (Math.sin(t * .9) + .5 * Math.sin(t * 2.3 + 1)), a * .8 * (Math.cos(t * .7) + .4 * Math.sin(t * 1.9))]; }
   function aimDir() { const sw = swayOff(), y = S.yaw + sw[0], p = S.pitch + sw[1] + S.recoil, cp = Math.cos(p); return [cp * Math.cos(y), Math.sin(p), cp * Math.sin(y)]; }
   const eye = () => [S.lp.x, S.lp.y, S.lp.z];
+  function camDir() { const p = S.pitch * .6 - .16 + S.recoil, cp = Math.cos(p); return [cp * Math.cos(S.yaw), Math.sin(p), cp * Math.sin(S.yaw)]; } // chase view: where the camera looks
+  const chaseOn = () => !!(S && S.myJ && S.chase && S.cam3);
+  // chase view aiming: find what the crosshair (camera centre ray) is on - nearest dinosaur, rock / trunk or ground - and fire
+  // from the gunner's seat straight at that point, so the shot lands where the reticle is even though the eye is offset
+  function chaseAim(d, o) { const c = [S.cam3.x, S.cam3.y, S.cam3.z]; let L = Math.min(500, SIM.rayTerrain(S.T, c, d, 500), SIM.rayObs(S.T, c, d, 500));
+    for (const r of S.rows || []) { if (r[6] === 5) continue; const dn = { sp: SIM.SP_IDS[r[1]], x: r[2], y: r[3], z: r[4], h: r[5], size: r[9], alt: 0 }; const h = SIM.rayDino(c, d, dn, L); if (h && h.t < L) L = h.t; }
+    const P = [c[0] + d[0] * L, c[1] + d[1] * L, c[2] + d[2] * L], v = [P[0] - o[0], P[1] - o[1], P[2] - o[2]], l = Math.hypot(v[0], v[1], v[2]) || 1; if (l < 1.5) return d; return [v[0] / l, v[1] / l, v[2] / l]; }
   function tryFire() { if (S && S.myJ && S.seat === 0) return; const w = S.loadout[S.cur], W = w.W; if (S.down || S.ended) return;
     if (w.reloadT > 0) return; if (S.t < S.nextShot) return;
     if (w.ammo <= 0) { AU.dry(); reload(); return; }
     if (!W.auto && !S.fireEdge) return; S.fireEdge = false; if (S.sprint) { S.sprint = false; S.nextShot = S.t + .2; return; }
-    w.ammo--; S.nextShot = S.t + 1 / W.rate; const d = aimDir(), seed = (Math.random() * 2147483647) | 0, o = eye();
+    w.ammo--; S.nextShot = S.t + 1 / W.rate; const o = eye(), d = chaseOn() ? chaseAim(camDir(), o) : aimDir(), seed = (Math.random() * 2147483647) | 0;
     S.stats.shots++;
     if (S.match) S.match.shoot(S.me, { w: w.id, lv: w.lv, d, s: seed }); else S.net.send({ t: 'shot', w: w.id, lv: w.lv, d: d.map(v => +v.toFixed(5)), o: o.map(v => +v.toFixed(2)), s: seed, vt: +(S.viewT || 0).toFixed(3) });
     AU.shot(W.cls); WR.muzzle(o, d); S.recoil += (W.cls === 'sniper' ? .03 : (W.cls === 'heavy' ? .05 : (W.cls === 'shotgun' ? .04 : .008))) * (S.adrenT > 0 ? .4 : 1) * (S.crouch ? .75 : 1);
@@ -1997,9 +2051,9 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
     const dist = (pt) => pt ? Math.hypot(pt[0] - lp.x, pt[2] - lp.z) : 0;
     switch (e.k) {
       case 'shot': if (e.p !== me) { const W = D.WEAPONS[e.w]; if (!W) break; AU.shot(W.cls, dist(e.o) + 30); if (W.spd) SIM.spreadDirs(e.d, W.pel || 1, W.spr || 0, e.s).forEach(dd => WR.projectile(e.o, dd, Object.assign({}, W))); else WR.tracer(e.o, e.d, 250, 0xa0d0ff); } break;
-      case 'hit': { if (e.pt) { if (e.part === 'armor') WR.burst(e.pt, 10, 0xffffaa, 5, .3, 5, .08); else WR.blood(e.pt, e.part === 'head' || e.part === 'heart', e.p === me ? aimDir() : null); }
+      case 'hit': { { const w = WR.views.get(e.id); if (w && e.pt) { WR.wound(w, e.pt, e.part, e.dmg); WR.flinch(w, e.part === 'ram' ? 1.6 : Math.min(1.2, .35 + e.dmg / 120)); } } if (e.pt) { if (e.part === 'armor') WR.burst(e.pt, 10, 0xffffaa, 5, .3, 5, .08); else WR.blood(e.pt, e.part === 'head' || e.part === 'heart', e.p === me ? aimDir() : null); }
         if (e.p === me) { const weak = e.part === 'head' || e.part === 'heart'; AU.hit(weak); hitMarker(weak); if (e.pt) dmgNum(e.pt, e.dmg, e.part); } break; }
-      case 'kill': { const S2 = D.SPECIES[e.sp]; if (e.p === me) { S.kills++; const tag = e.boss ? 'BOSS DOWN!' : (e.part === 'head' ? 'HEAD SHOT!' : (e.part === 'heart' ? 'HEART SHOT!' : 'KILL')); msg(`${tag}  +$${e.cash}`, e.weak || e.boss ? 'gold' : 'good'); cashPop(e.cash, e.weak); AU.coin(); }
+      case 'kill': { const S2 = D.SPECIES[e.sp]; if (e.p === me) { S.kills++; const tag = e.boss ? 'BOSS DOWN!' : (e.part === 'head' ? 'HEAD SHOT!' : (e.part === 'heart' ? 'HEART SHOT!' : (e.part === 'ram' ? 'ROADKILL!' : 'KILL'))); msg(`${tag}  +$${e.cash}`, e.weak || e.boss ? 'gold' : 'good'); cashPop(e.cash, e.weak); AU.coin(); }
         else if (e.p == null) feed(`A predator brought down a ${S2.name}`); else feed(`${pname(e.p)} took a ${S2.name}${e.weak ? ' (clean)' : ''}`); if (e.trophy) feed(`Trophy ${S2.name} ${e.kg.toLocaleString()} kg!`); break; }
       case 'imp': WR.dust(e.pt); break;
       case 'boom': WR.boom(e.pt, e.r); AU.boom(dist(e.pt)); break;
@@ -2010,6 +2064,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
       case 'jeep': if (e.p === me) { if (e.a === 'exit') { if (S.net) { lp.x = e.x; lp.z = e.z; lp.stand = -1; S.mover.placeEye(lp); } S.eyeY = null; msg('Out of the jeep', 'sub'); }
           else if (e.a === 'enter') msg(e.seat === 0 ? (isTouch() ? 'Driving — stick steers, GAS / BRAKE pedals' : 'Driving — W/S gas & brake, A/D steer, G to get out') : 'Gunner seat — shoot while your partner drives', 'sub'); else msg(e.seat === 0 ? 'Driver seat' : 'Gunner seat', 'sub'); } break;
       case 'jeephit': if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, .9); msg('The jeep is hit! ' + e.hp + ' HP', 'warn'); AU.hurt && AU.hurt(); } break;
+      case 'ram': { const w = WR.views.get(e.id); if (w) WR.flinch(w, 1.6); if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, Math.min(1, .25 + e.jd / 25)); AU.thud && AU.thud(e.kill ? 3 : 2); if (e.p === me && !e.kill) msg('RAMMED ' + D.SPECIES[e.sp].name + ' · ' + Math.round(e.v * 3.6) + ' km/h · ' + e.dmg + ' dmg', 'warn'); } break; }
       case 'crash': if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, Math.min(1, e.v / 12)); AU.thud && AU.thud(2); } break;
       case 'wreck': if (S.myJ && S.myJ[0] === e.j) msg('The jeep is wrecked!', 'warn'); else feed('A jeep was wrecked'); break;
       case 'stampede': { const sp = D.SPECIES[e.sp]; if (Math.hypot(e.x - lp.x, e.z - lp.z) < 260) feed(`${sp ? sp.name : 'Herd'} herd stampede!`); } break;
@@ -2102,7 +2157,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
       document.body.classList.toggle('driving', !!J && S.seat === 0); $('#drive').classList.toggle('hidden', !(J && S.seat === 0)); if (!J) { S.gas = S.brake = false; } }
     if (S.myJ) AU.engine(Math.min(1, Math.abs(S.myJ[7]) / SIM.JEEP.maxV * .8 + (S.drvIn && S.drvIn.th ? .2 : 0))); else if (S.engOn) AU.engine(null); S.engOn = !!S.myJ;
     WR.syncJeeps(S.jr, dt, S.myJ && S.seat === 0 && S.drvIn ? { id: S.myJ[0], st: S.drvIn.st } : null);
-    WR.syncDinos(S.rows, dt, S.t); if (S.mode !== 'solo') WR.syncPlayers(S.pl.map(p => Object.assign({ name: pname(p.id), color: PCOL[S.players.findIndex(q => q.id === p.id) % 4] }, p)), S.me, rdt);
+    WR.syncDinos(S.rows, dt, S.t); if (S.mode !== 'solo' || S.cam3 || S.wasCam3) WR.syncPlayers(S.pl.map(p => Object.assign({ name: p.id === S.me ? '' : pname(p.id), color: PCOL[Math.max(0, S.players.findIndex(q => q.id === p.id)) % 4] }, p)), S.cam3 ? null : S.me, rdt); S.wasCam3 = !!S.cam3;
     // tension music + footsteps
     let ten = 0; for (const r of S.rows) { if (r[6] === 3 || r[6] === 4 || r[6] === 7) ten = Math.max(ten, r[8] & 2 ? 1 : .8); if (r[8] & 2 && r[6] !== 5) ten = Math.max(ten, .6); if (r[6] === 9) ten = Math.max(ten, .45); } AU.tension += (ten - AU.tension) * Math.min(1, rdt * .8);
     S.stepT -= rdt * Math.max(.3, (lp.mv || 0) / 2.2); if (lp.mv > .5 && S.stepT <= 0) { S.stepT = .42; AU.step(lp.crouch ? .35 : (lp.sprint ? 1.4 : .8), S.T.h(lp.x, lp.z) < SIM.WATER); }
@@ -2112,8 +2167,11 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
     const bob = lp.mv > .3 && !S.scoped ? Math.sin(S.t * (lp.sprint ? 13 : 9)) * Math.min(.05, lp.mv * .008) : 0; S.eyeOff += ((S.down ? -1.2 : 0) - S.eyeOff) * Math.min(1, rdt * 6);
     S.eyeY = S.eyeY == null || lp.y > S.eyeY ? lp.y : S.eyeY + (lp.y - S.eyeY) * Math.min(1, rdt * 12); // rise at once, ease only when dropping
     const camY = lp.stand >= 0 ? S.eyeY + S.eyeOff + bob : Math.max(S.eyeY + S.eyeOff + bob, SIM.camFloor(S.T, lp.x, lp.z)); // never inside / under the ground or water
-    WR.setView({ x: lp.x, y: camY, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov());
-    const w = S.loadout[S.cur]; WR.updateViewModel(rdt, S.t, !(S.scoped && w.W.zoom >= 2.2) && !S.down && !(S.myJ && S.seat === 0), w.reloadT > 0 ? 1 - w.reloadT / (w.relTot || 1) : 0, { speed: lp.mv, sprint: lp.sprint, crouch: lp.crouch }, S.scoped && w.W.zoom < 2.2); WR.updateFx(dt); WR.render();
+    if (S.myJ && S.chase && !S.scoped) { // third-person chase cam: pulled in instantly when something is in the way, eases back out
+      const J = S.myJ, want = Math.min(7.5, (S.chD == null ? 7.5 : S.chD) + rdt * 5); const c = SIM.chaseCam(S.T, { x: J[1], y: J[2], z: J[3] }, S.yaw, S.pitch, want); S.chD = Math.max(1, c.dist); S.cam3 = c;
+      WR.setView(c, S.yaw + shx, S.pitch * .6 - .16 + S.recoil + shy, Math.min(80, curFov() + 8)); }
+    else { S.cam3 = null; WR.setView({ x: lp.x, y: camY, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov()); }
+    const w = S.loadout[S.cur]; WR.updateViewModel(rdt, S.t, !(S.scoped && w.W.zoom >= 2.2) && !S.down && !(S.myJ && S.seat === 0) && !S.cam3, w.reloadT > 0 ? 1 - w.reloadT / (w.relTot || 1) : 0, { speed: lp.mv, sprint: lp.sprint, crouch: lp.crouch }, S.scoped && w.W.zoom < 2.2); WR.updateFx(dt); WR.render();
     // HUD
     const left = tl > 0 ? Math.max(0, tl - tnow) : 0; S.timeLeft = left; const tEl = $('#hTimer'); tEl.classList.toggle('hidden', !(tl > 0)); // only versus races show a clock
     if (tl > 0) tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', tl > 0 && left < 20);
@@ -2121,7 +2179,7 @@ body.driving #hud .hud-right,body.driving #cross,body.driving #hud .hud-move .mr
     $('#staFill').style.width = lp.sta + '%'; $('#bSprint').classList.toggle('on', !!S.sprint); $('#bCrouch').classList.toggle('on', !!S.crouch);
     S.cbT = (S.cbT || 0) - raw; if (S.cbT <= 0) { S.cbT = .25; const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', (!inSt && ns < 0) || !!S.myJ);
       { const bj = $('#bJeep'), bs = $('#bSeat'); let near = false; if (!S.myJ && !inSt) for (const r of S.jr || []) if (r[10] > 0 && (r[8] < 0 || r[9] < 0) && Math.hypot(r[1] - lp.x, r[3] - lp.z) < SIM.JEEP.enterR) near = true;
-        bj.classList.toggle('hidden', !S.myJ && !near); bj.textContent = S.myJ ? 'Exit jeep' : 'Enter jeep'; bs.classList.toggle('hidden', !(S.myJ && (S.seat === 0 ? S.myJ[9] < 0 : S.myJ[8] < 0))); bs.textContent = S.seat === 0 ? 'Gunner seat' : 'Drive';
+        bj.classList.toggle('hidden', !S.myJ && !near); bj.textContent = S.myJ ? 'Exit jeep' : 'Enter jeep'; bs.classList.toggle('hidden', !(S.myJ && (S.seat === 0 ? S.myJ[9] < 0 : S.myJ[8] < 0))); const bc = $('#bCam'); bc.classList.toggle('hidden', !S.myJ); bc.textContent = S.chase ? '👁 Cockpit' : '🎥 3rd person'; bs.textContent = S.seat === 0 ? 'Gunner seat' : 'Drive';
         if (S.myJ) $('#hStance').textContent = (S.seat === 0 ? 'DRIVING' : 'GUNNER SEAT') + ` · ${Math.round(Math.abs(S.myJ[7]) * 3.6)} km/h · jeep ${Math.max(0, Math.round(S.myJ[10] / SIM.JEEP.hp * 100))}%`; } cb.textContent = inSt ? 'Climb down' : 'Climb stand';
       if (!S.myJ) $('#hStance').textContent = inSt ? 'IN STAND' : (lp.hide ? 'IN HIDE · concealed' : (S.crouch ? 'CROUCHED · quiet' : (lp.sprint ? 'SPRINTING · loud' : ''))); }
     if (S.hp > 0 && S.hp < 30) { S.beatT -= rdt; if (S.beatT <= 0) { S.beatT = 1; AU.heartbeat(); } }

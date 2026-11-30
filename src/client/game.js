@@ -22,6 +22,7 @@
       const tmp = new SIM.Match({ hunt: hunt.id, mode: 'coop', seed, herdScale: 0, players: players.map(p => ({ id: p.id, name: p.name })) }); S.lp = tmp.players[me]; S.mover = { T, players: { [me]: S.lp }, over: false, placeEye: SIM.Match.prototype.placeEye };
       S.mover.movePlayer = SIM.Match.prototype.movePlayer; }
     S.yaw = S.lp.yaw + Math.PI; // face out of camp
+    S.chase = !!(save.settings && save.settings.chaseCam);
     G.active = true; G.S = S; buildHud(); selectWeapon(0); AU.setMode('hunt', hunt.region); AU.boss = hunt.t === 'boss'; AU.tension = 0;
     msg(hunt.name, 'big'); setTimeout(() => S && msg(hunt.brief || '', 'sub'), 600); setTimeout(() => S && S.t < 12 && msg(isTouch() ? 'Left side: move  ·  Right side: look' : 'WASD move · Shift sprint · C crouch · E climb', 'sub'), 4200);
     last = performance.now(); if (!raf) raf = requestAnimationFrame(frame);
@@ -44,7 +45,7 @@
       <button class="ibtn item" data-act="xray"><b>◉</b><span id="cXr">${it.xray}</span></button>
     </div>
     <div id="drive" class="drive hidden"><button id="bBrake" class="pedal brake">BRAKE<small>reverse</small></button><button id="bGas" class="pedal gas">GAS</button></div>
-    <div class="hud-move"><button id="bJeep" class="ibtn wide hidden" data-act="jeep">Enter jeep</button><button id="bSeat" class="ibtn wide hidden" data-act="seat">Swap seat</button><button id="bClimb" class="ibtn wide hidden" data-act="climb">Climb</button><div class="mrow"><button id="bCrouch" class="ibtn" data-act="crouch" aria-label="Crouch">⤓</button><button id="bSprint" class="ibtn" data-act="sprint" aria-label="Sprint">»</button></div><div class="sta"><i id="staFill"></i></div></div>
+    <div class="hud-move"><button id="bJeep" class="ibtn wide hidden" data-act="jeep">Enter jeep</button><div class="jrow"><button id="bSeat" class="ibtn wide hidden" data-act="seat">Swap seat</button><button id="bCam" class="ibtn wide hidden" data-act="cam" aria-label="Toggle camera">🎥 3rd person</button></div><button id="bClimb" class="ibtn wide hidden" data-act="climb">Climb</button><div class="mrow"><button id="bCrouch" class="ibtn" data-act="crouch" aria-label="Crouch">⤓</button><button id="bSprint" class="ibtn" data-act="sprint" aria-label="Sprint">»</button></div><div class="sta"><i id="staFill"></i></div></div>
     <div class="hud-right">
       <div id="zoomWrap" class="zoomwrap hidden"><input id="zoom" type="range" min="0" max="100" value="60" orient="vertical"><span id="zoomTxt">4x</span></div>
       <button class="ibtn wpn" data-act="switch"><span id="wName">Rifle</span><small id="wAmmo">5/5</small></button>
@@ -73,6 +74,7 @@
     else if (a === 'sprint') { S.sprint = !S.sprint; S.sprintMoved = false; if (S.sprint) { S.crouch = false; S.scoped = false; updScope(); } AU.ui(); }
     else if (a === 'climb') climb();
     else if (a === 'jeep') { if (S.match) { if (S.match.useJeep(S.me)) AU.ui(); } else { S.net.send({ t: 'jeep' }); AU.ui(); } }
+    else if (a === 'cam') { S.chase = !S.chase; S.chD = 1.5; if (S.chase) { S.scoped = false; updScope(); } S.save.settings.chaseCam = S.chase; AU.ui(); }
     else if (a === 'seat') { if (S.match) S.match.swapSeat(S.me); else S.net.send({ t: 'jeep', a: 'seat' }); AU.ui(); }
     else if (a === 'medkit' || a === 'adren' || a === 'xray') useItem(a);
   }
@@ -108,7 +110,7 @@
   const keys = {};
   window.addEventListener('keydown', e => { if (!S || e.repeat) return; keys[e.code] = 1; const k = e.code;
     if (k === 'Space' || k === 'KeyF') { S.firing = true; S.fireEdge = true; S.fireEdgeT = S.t; tryFire(); } else if (k === 'KeyZ') act('scope'); else if (k === 'KeyR') act('reload'); else if (k === 'KeyQ') act('switch');
-    else if (k === 'KeyE') act('climb'); else if (k === 'KeyG') act('jeep'); else if (k === 'KeyH') act('seat'); else if (k === 'KeyC' || k === 'ControlLeft') act('crouch'); else if (k === 'ShiftLeft' || k === 'ShiftRight') { S.sprint = true; S.crouch = false; }
+    else if (k === 'KeyE') act('climb'); else if (k === 'KeyG') act('jeep'); else if (k === 'KeyH') act('seat'); else if (k === 'KeyV') act('cam'); else if (k === 'KeyC' || k === 'ControlLeft') act('crouch'); else if (k === 'ShiftLeft' || k === 'ShiftRight') { S.sprint = true; S.crouch = false; }
     else if (k === 'Digit1') act('medkit'); else if (k === 'Digit2') act('adren'); else if (k === 'Digit3') act('xray'); else if (k === 'Escape') act('pause'); else if (k === 'ArrowLeft') S.yaw -= .1; else if (k === 'ArrowRight') S.yaw += .1; });
   window.addEventListener('keyup', e => { keys[e.code] = 0; if (!S) return; if (e.code === 'Space' || e.code === 'KeyF') S.firing = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') S.sprint = false; });
   window.addEventListener('wheel', e => { if (!S || !S.scoped) return; S.zoomF = Math.max(0, Math.min(1, S.zoomF - e.deltaY * .001)); $('#zoom').value = S.zoomF * 100; }, { passive: true });
@@ -122,11 +124,18 @@
     return [a * (Math.sin(t * .9) + .5 * Math.sin(t * 2.3 + 1)), a * .8 * (Math.cos(t * .7) + .4 * Math.sin(t * 1.9))]; }
   function aimDir() { const sw = swayOff(), y = S.yaw + sw[0], p = S.pitch + sw[1] + S.recoil, cp = Math.cos(p); return [cp * Math.cos(y), Math.sin(p), cp * Math.sin(y)]; }
   const eye = () => [S.lp.x, S.lp.y, S.lp.z];
+  function camDir() { const p = S.pitch * .6 - .16 + S.recoil, cp = Math.cos(p); return [cp * Math.cos(S.yaw), Math.sin(p), cp * Math.sin(S.yaw)]; } // chase view: where the camera looks
+  const chaseOn = () => !!(S && S.myJ && S.chase && S.cam3);
+  // chase view aiming: find what the crosshair (camera centre ray) is on - nearest dinosaur, rock / trunk or ground - and fire
+  // from the gunner's seat straight at that point, so the shot lands where the reticle is even though the eye is offset
+  function chaseAim(d, o) { const c = [S.cam3.x, S.cam3.y, S.cam3.z]; let L = Math.min(500, SIM.rayTerrain(S.T, c, d, 500), SIM.rayObs(S.T, c, d, 500));
+    for (const r of S.rows || []) { if (r[6] === 5) continue; const dn = { sp: SIM.SP_IDS[r[1]], x: r[2], y: r[3], z: r[4], h: r[5], size: r[9], alt: 0 }; const h = SIM.rayDino(c, d, dn, L); if (h && h.t < L) L = h.t; }
+    const P = [c[0] + d[0] * L, c[1] + d[1] * L, c[2] + d[2] * L], v = [P[0] - o[0], P[1] - o[1], P[2] - o[2]], l = Math.hypot(v[0], v[1], v[2]) || 1; if (l < 1.5) return d; return [v[0] / l, v[1] / l, v[2] / l]; }
   function tryFire() { if (S && S.myJ && S.seat === 0) return; const w = S.loadout[S.cur], W = w.W; if (S.down || S.ended) return;
     if (w.reloadT > 0) return; if (S.t < S.nextShot) return;
     if (w.ammo <= 0) { AU.dry(); reload(); return; }
     if (!W.auto && !S.fireEdge) return; S.fireEdge = false; if (S.sprint) { S.sprint = false; S.nextShot = S.t + .2; return; }
-    w.ammo--; S.nextShot = S.t + 1 / W.rate; const d = aimDir(), seed = (Math.random() * 2147483647) | 0, o = eye();
+    w.ammo--; S.nextShot = S.t + 1 / W.rate; const o = eye(), d = chaseOn() ? chaseAim(camDir(), o) : aimDir(), seed = (Math.random() * 2147483647) | 0;
     S.stats.shots++;
     if (S.match) S.match.shoot(S.me, { w: w.id, lv: w.lv, d, s: seed }); else S.net.send({ t: 'shot', w: w.id, lv: w.lv, d: d.map(v => +v.toFixed(5)), o: o.map(v => +v.toFixed(2)), s: seed, vt: +(S.viewT || 0).toFixed(3) });
     AU.shot(W.cls); WR.muzzle(o, d); S.recoil += (W.cls === 'sniper' ? .03 : (W.cls === 'heavy' ? .05 : (W.cls === 'shotgun' ? .04 : .008))) * (S.adrenT > 0 ? .4 : 1) * (S.crouch ? .75 : 1);
@@ -145,9 +154,9 @@
     const dist = (pt) => pt ? Math.hypot(pt[0] - lp.x, pt[2] - lp.z) : 0;
     switch (e.k) {
       case 'shot': if (e.p !== me) { const W = D.WEAPONS[e.w]; if (!W) break; AU.shot(W.cls, dist(e.o) + 30); if (W.spd) SIM.spreadDirs(e.d, W.pel || 1, W.spr || 0, e.s).forEach(dd => WR.projectile(e.o, dd, Object.assign({}, W))); else WR.tracer(e.o, e.d, 250, 0xa0d0ff); } break;
-      case 'hit': { if (e.pt) { if (e.part === 'armor') WR.burst(e.pt, 10, 0xffffaa, 5, .3, 5, .08); else WR.blood(e.pt, e.part === 'head' || e.part === 'heart', e.p === me ? aimDir() : null); }
+      case 'hit': { { const w = WR.views.get(e.id); if (w && e.pt) { WR.wound(w, e.pt, e.part, e.dmg); WR.flinch(w, e.part === 'ram' ? 1.6 : Math.min(1.2, .35 + e.dmg / 120)); } } if (e.pt) { if (e.part === 'armor') WR.burst(e.pt, 10, 0xffffaa, 5, .3, 5, .08); else WR.blood(e.pt, e.part === 'head' || e.part === 'heart', e.p === me ? aimDir() : null); }
         if (e.p === me) { const weak = e.part === 'head' || e.part === 'heart'; AU.hit(weak); hitMarker(weak); if (e.pt) dmgNum(e.pt, e.dmg, e.part); } break; }
-      case 'kill': { const S2 = D.SPECIES[e.sp]; if (e.p === me) { S.kills++; const tag = e.boss ? 'BOSS DOWN!' : (e.part === 'head' ? 'HEAD SHOT!' : (e.part === 'heart' ? 'HEART SHOT!' : 'KILL')); msg(`${tag}  +$${e.cash}`, e.weak || e.boss ? 'gold' : 'good'); cashPop(e.cash, e.weak); AU.coin(); }
+      case 'kill': { const S2 = D.SPECIES[e.sp]; if (e.p === me) { S.kills++; const tag = e.boss ? 'BOSS DOWN!' : (e.part === 'head' ? 'HEAD SHOT!' : (e.part === 'heart' ? 'HEART SHOT!' : (e.part === 'ram' ? 'ROADKILL!' : 'KILL'))); msg(`${tag}  +$${e.cash}`, e.weak || e.boss ? 'gold' : 'good'); cashPop(e.cash, e.weak); AU.coin(); }
         else if (e.p == null) feed(`A predator brought down a ${S2.name}`); else feed(`${pname(e.p)} took a ${S2.name}${e.weak ? ' (clean)' : ''}`); if (e.trophy) feed(`Trophy ${S2.name} ${e.kg.toLocaleString()} kg!`); break; }
       case 'imp': WR.dust(e.pt); break;
       case 'boom': WR.boom(e.pt, e.r); AU.boom(dist(e.pt)); break;
@@ -158,6 +167,7 @@
       case 'jeep': if (e.p === me) { if (e.a === 'exit') { if (S.net) { lp.x = e.x; lp.z = e.z; lp.stand = -1; S.mover.placeEye(lp); } S.eyeY = null; msg('Out of the jeep', 'sub'); }
           else if (e.a === 'enter') msg(e.seat === 0 ? (isTouch() ? 'Driving — stick steers, GAS / BRAKE pedals' : 'Driving — W/S gas & brake, A/D steer, G to get out') : 'Gunner seat — shoot while your partner drives', 'sub'); else msg(e.seat === 0 ? 'Driver seat' : 'Gunner seat', 'sub'); } break;
       case 'jeephit': if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, .9); msg('The jeep is hit! ' + e.hp + ' HP', 'warn'); AU.hurt && AU.hurt(); } break;
+      case 'ram': { const w = WR.views.get(e.id); if (w) WR.flinch(w, 1.6); if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, Math.min(1, .25 + e.jd / 25)); AU.thud && AU.thud(e.kill ? 3 : 2); if (e.p === me && !e.kill) msg('RAMMED ' + D.SPECIES[e.sp].name + ' · ' + Math.round(e.v * 3.6) + ' km/h · ' + e.dmg + ' dmg', 'warn'); } break; }
       case 'crash': if (S.myJ && S.myJ[0] === e.j) { S.shake = Math.max(S.shake, Math.min(1, e.v / 12)); AU.thud && AU.thud(2); } break;
       case 'wreck': if (S.myJ && S.myJ[0] === e.j) msg('The jeep is wrecked!', 'warn'); else feed('A jeep was wrecked'); break;
       case 'stampede': { const sp = D.SPECIES[e.sp]; if (Math.hypot(e.x - lp.x, e.z - lp.z) < 260) feed(`${sp ? sp.name : 'Herd'} herd stampede!`); } break;
@@ -250,7 +260,7 @@
       document.body.classList.toggle('driving', !!J && S.seat === 0); $('#drive').classList.toggle('hidden', !(J && S.seat === 0)); if (!J) { S.gas = S.brake = false; } }
     if (S.myJ) AU.engine(Math.min(1, Math.abs(S.myJ[7]) / SIM.JEEP.maxV * .8 + (S.drvIn && S.drvIn.th ? .2 : 0))); else if (S.engOn) AU.engine(null); S.engOn = !!S.myJ;
     WR.syncJeeps(S.jr, dt, S.myJ && S.seat === 0 && S.drvIn ? { id: S.myJ[0], st: S.drvIn.st } : null);
-    WR.syncDinos(S.rows, dt, S.t); if (S.mode !== 'solo') WR.syncPlayers(S.pl.map(p => Object.assign({ name: pname(p.id), color: PCOL[S.players.findIndex(q => q.id === p.id) % 4] }, p)), S.me, rdt);
+    WR.syncDinos(S.rows, dt, S.t); if (S.mode !== 'solo' || S.cam3 || S.wasCam3) WR.syncPlayers(S.pl.map(p => Object.assign({ name: p.id === S.me ? '' : pname(p.id), color: PCOL[Math.max(0, S.players.findIndex(q => q.id === p.id)) % 4] }, p)), S.cam3 ? null : S.me, rdt); S.wasCam3 = !!S.cam3;
     // tension music + footsteps
     let ten = 0; for (const r of S.rows) { if (r[6] === 3 || r[6] === 4 || r[6] === 7) ten = Math.max(ten, r[8] & 2 ? 1 : .8); if (r[8] & 2 && r[6] !== 5) ten = Math.max(ten, .6); if (r[6] === 9) ten = Math.max(ten, .45); } AU.tension += (ten - AU.tension) * Math.min(1, rdt * .8);
     S.stepT -= rdt * Math.max(.3, (lp.mv || 0) / 2.2); if (lp.mv > .5 && S.stepT <= 0) { S.stepT = .42; AU.step(lp.crouch ? .35 : (lp.sprint ? 1.4 : .8), S.T.h(lp.x, lp.z) < SIM.WATER); }
@@ -260,8 +270,11 @@
     const bob = lp.mv > .3 && !S.scoped ? Math.sin(S.t * (lp.sprint ? 13 : 9)) * Math.min(.05, lp.mv * .008) : 0; S.eyeOff += ((S.down ? -1.2 : 0) - S.eyeOff) * Math.min(1, rdt * 6);
     S.eyeY = S.eyeY == null || lp.y > S.eyeY ? lp.y : S.eyeY + (lp.y - S.eyeY) * Math.min(1, rdt * 12); // rise at once, ease only when dropping
     const camY = lp.stand >= 0 ? S.eyeY + S.eyeOff + bob : Math.max(S.eyeY + S.eyeOff + bob, SIM.camFloor(S.T, lp.x, lp.z)); // never inside / under the ground or water
-    WR.setView({ x: lp.x, y: camY, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov());
-    const w = S.loadout[S.cur]; WR.updateViewModel(rdt, S.t, !(S.scoped && w.W.zoom >= 2.2) && !S.down && !(S.myJ && S.seat === 0), w.reloadT > 0 ? 1 - w.reloadT / (w.relTot || 1) : 0, { speed: lp.mv, sprint: lp.sprint, crouch: lp.crouch }, S.scoped && w.W.zoom < 2.2); WR.updateFx(dt); WR.render();
+    if (S.myJ && S.chase && !S.scoped) { // third-person chase cam: pulled in instantly when something is in the way, eases back out
+      const J = S.myJ, want = Math.min(7.5, (S.chD == null ? 7.5 : S.chD) + rdt * 5); const c = SIM.chaseCam(S.T, { x: J[1], y: J[2], z: J[3] }, S.yaw, S.pitch, want); S.chD = Math.max(1, c.dist); S.cam3 = c;
+      WR.setView(c, S.yaw + shx, S.pitch * .6 - .16 + S.recoil + shy, Math.min(80, curFov() + 8)); }
+    else { S.cam3 = null; WR.setView({ x: lp.x, y: camY, z: lp.z }, S.yaw + sw[0] + shx, S.pitch + sw[1] + S.recoil + shy, curFov()); }
+    const w = S.loadout[S.cur]; WR.updateViewModel(rdt, S.t, !(S.scoped && w.W.zoom >= 2.2) && !S.down && !(S.myJ && S.seat === 0) && !S.cam3, w.reloadT > 0 ? 1 - w.reloadT / (w.relTot || 1) : 0, { speed: lp.mv, sprint: lp.sprint, crouch: lp.crouch }, S.scoped && w.W.zoom < 2.2); WR.updateFx(dt); WR.render();
     // HUD
     const left = tl > 0 ? Math.max(0, tl - tnow) : 0; S.timeLeft = left; const tEl = $('#hTimer'); tEl.classList.toggle('hidden', !(tl > 0)); // only versus races show a clock
     if (tl > 0) tEl.textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; tEl.classList.toggle('low', tl > 0 && left < 20);
@@ -269,7 +282,7 @@
     $('#staFill').style.width = lp.sta + '%'; $('#bSprint').classList.toggle('on', !!S.sprint); $('#bCrouch').classList.toggle('on', !!S.crouch);
     S.cbT = (S.cbT || 0) - raw; if (S.cbT <= 0) { S.cbT = .25; const ns = S.match ? S.match.nearStand(S.me) : nearStandLocal(); const cb = $('#bClimb'); const inSt = lp.stand >= 0; cb.classList.toggle('hidden', (!inSt && ns < 0) || !!S.myJ);
       { const bj = $('#bJeep'), bs = $('#bSeat'); let near = false; if (!S.myJ && !inSt) for (const r of S.jr || []) if (r[10] > 0 && (r[8] < 0 || r[9] < 0) && Math.hypot(r[1] - lp.x, r[3] - lp.z) < SIM.JEEP.enterR) near = true;
-        bj.classList.toggle('hidden', !S.myJ && !near); bj.textContent = S.myJ ? 'Exit jeep' : 'Enter jeep'; bs.classList.toggle('hidden', !(S.myJ && (S.seat === 0 ? S.myJ[9] < 0 : S.myJ[8] < 0))); bs.textContent = S.seat === 0 ? 'Gunner seat' : 'Drive';
+        bj.classList.toggle('hidden', !S.myJ && !near); bj.textContent = S.myJ ? 'Exit jeep' : 'Enter jeep'; bs.classList.toggle('hidden', !(S.myJ && (S.seat === 0 ? S.myJ[9] < 0 : S.myJ[8] < 0))); const bc = $('#bCam'); bc.classList.toggle('hidden', !S.myJ); bc.textContent = S.chase ? '👁 Cockpit' : '🎥 3rd person'; bs.textContent = S.seat === 0 ? 'Gunner seat' : 'Drive';
         if (S.myJ) $('#hStance').textContent = (S.seat === 0 ? 'DRIVING' : 'GUNNER SEAT') + ` · ${Math.round(Math.abs(S.myJ[7]) * 3.6)} km/h · jeep ${Math.max(0, Math.round(S.myJ[10] / SIM.JEEP.hp * 100))}%`; } cb.textContent = inSt ? 'Climb down' : 'Climb stand';
       if (!S.myJ) $('#hStance').textContent = inSt ? 'IN STAND' : (lp.hide ? 'IN HIDE · concealed' : (S.crouch ? 'CROUCHED · quiet' : (lp.sprint ? 'SPRINTING · loud' : ''))); }
     if (S.hp > 0 && S.hp < 30) { S.beatT -= rdt; if (S.beatT <= 0) { S.beatT = 1; AU.heartbeat(); } }

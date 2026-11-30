@@ -233,13 +233,35 @@
       if (!w) { const sp = SPI[spi]; const m = M.makeDino(sp, size); m.sp = sp; m.id = id; m.size = size; scene.add(m.root); m.xr.visible = xrayOn; views.set(id, m); w = m; w.st = st;
         if (flags & 3) { const mk = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: flags & 2 ? 0xff3030 : 0xffd040, fog: false, depthTest: false, transparent: true, opacity: .9, toneMapped: false })); mk.renderOrder = 11; mk.position.y = w.B.H * 2.4 + 2; mk.scale.setScalar(Math.max(1, w.B.H * .4)); w.root.add(mk); w.marker = mk; } }
       w.root.position.set(x, y, z); w.root.rotation.y = -h; w.hp = hp; w.flags = flags; w.vel = v;
+      if (w.flinchT > 0) { w.flinchT = Math.max(0, w.flinchT - dt * 4); const e = w.flinchT / (w.flinchK || 1), q = e * e * Math.min(1, w.flinchK); w.root.rotation.z = q * .16 * w.flinchDir; if (st !== 5) w.root.rotation.x = -q * .08 * w.flinchDir; } else if (st !== 5 && (w.root.rotation.z || w.root.rotation.x)) { w.root.rotation.z = 0; w.root.rotation.x = 0; }
       if (st !== w.st) { w.prevSt = w.st; w.st = st; if (st === 3 && w.prevSt !== 4) w.roarT = 1.4; if (W.onState) W.onState(w, st); }
-      const camD = camera.position.distanceTo(w.root.position); w.root.visible = camD < Q.treeFar + 80;
+      const camD = camera.position.distanceTo(w.root.position); w.root.visible = camD < Q.treeFar + 80; hpBar(w, hp, camD);
       if (st === 5) { w.deadT = (w.deadT || 0) + dt; const f = Math.min(1, w.deadT / 1.1), e = f * f * (3 - 2 * f); w.root.rotation.x = e * 1.5 * (w.id % 2 ? 1 : -1); w.root.position.y = y + Math.sin(e * Math.PI) * w.B.H * .12 - e * w.B.H * .05;
         if (f < 1) { M.animDino(w, 0, 0, dt, t); w.legs.forEach(L => { L.hip.rotation.z += (.9 - L.hip.rotation.z) * e * .2; }); w.neckIdx.forEach(b => w.bones[b].rotation.z += (-.25 - w.bones[b].rotation.z) * e * .3); if (w.jaw) w.jaw.rotation.z = -.4 * e; }
         if (w.marker) w.marker.visible = false; w.xr.visible = false; w.ghost.visible = false; }
       else { const ev = (flags & 8) ? (camD < 35 ? 1 : 3) : (camD < 260 ? 1 : 2); if (ev === 1 || ((W.frameN + id) % ev) === 0) M.animDino(w, st, v, dt * ev, t); if (w.marker) { w.marker.rotation.y += dt * 2; w.marker.position.y = w.B.H * 2.4 + 2 + Math.sin(t * 3) * .3; } w.xr.visible = xrayOn; w.ghost.visible = xrayOn; } }
     for (const [id, w] of views) if (!seen.has(id)) { scene.remove(w.root); views.delete(id); } }
+  // ---------- hit damage: wound decals stuck to the body where the bullet hit, a flinch, and a health bar over hurt dinos ----------
+  const woundGeo = new THREE.SphereGeometry(.5, 10, 6), woundM = new THREE.MeshStandardMaterial({ color: 0x5c0505, roughness: .3, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 }),
+    woundCore = new THREE.MeshStandardMaterial({ color: 0x1c0101, roughness: .55 }), _wv = new THREE.Vector3(), _wn = new THREE.Vector3(), _wb = new THREE.Vector3();
+  function wound(w, pt, part, dmg) { if (!w || !w.root || part === 'armor') return; w.root.updateMatrixWorld(true); _wv.set(pt[0], pt[1], pt[2]);
+    const anchors = w.bones.slice(); for (const L of w.legs || []) { if (L.hip) anchors.push(L.hip); if (L.knee) anchors.push(L.knee); }
+    let best = null, bd = Infinity; for (const a of anchors) { a.getWorldPosition(_wb); const d = _wb.distanceToSquared(_wv); if (d < bd) { bd = d; best = a; } } if (!best) return;
+    best.getWorldPosition(_wb); _wn.copy(_wv).sub(_wb); if (_wn.lengthSq() < 1e-6) _wn.set(0, 1, 0); _wn.normalize();
+    const big = part === 'ram' ? 1.6 : 1, sz = Math.min(.42, .11 + (dmg || 40) / 900) * Math.max(.75, Math.min(2.2, w.B.H * .32)) * big;
+    const g = new THREE.Group(), outer = new THREE.Mesh(woundGeo, woundM), core = new THREE.Mesh(woundGeo, woundCore); outer.scale.set(sz * (1.2 + Math.random() * .5), sz, sz * .22); core.scale.set(sz * .42, sz * .42, sz * .3); core.position.z = sz * .03; g.add(outer, core);
+    if (part !== 'ram') { const drip = new THREE.Mesh(woundGeo, woundM); drip.scale.set(sz * .25, sz * (1 + Math.random()), sz * .12); drip.position.set(0, -sz * .8, 0); g.add(drip); }
+    best.add(g); g.position.copy(best.worldToLocal(_wv.clone().addScaledVector(_wn, -.02))); g.lookAt(_wv.clone().add(_wn)); g.rotateZ(Math.random() * 6.28); g.updateMatrix();
+    (w.wounds = w.wounds || []).push(g); if (w.wounds.length > 14) { const o = w.wounds.shift(); o.parent && o.parent.remove(o); } }
+  function flinch(w, k) { if (!w) return; w.flinchT = Math.min(1.6, Math.max(w.flinchT || 0, k || .6)); w.flinchK = w.flinchT; w.flinchDir = Math.random() < .5 ? -1 : 1; }
+  const barBgM = new THREE.SpriteMaterial({ color: 0x000000, opacity: .6, transparent: true, depthTest: false, fog: false, toneMapped: false });
+  function hpBar(w, hp, camD) { const show = hp < 100 && hp > 0 && w.st !== 5 && camD < 110 && !(w.flags & 8 && camD > 70);
+    if (!show) { if (w.bar) w.bar.visible = false; return; }
+    if (!w.bar) { const g = new THREE.Group(), bg = new THREE.Sprite(barBgM), fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x40d040, depthTest: false, transparent: true, opacity: .95, fog: false, toneMapped: false })); bg.center.set(.5, .5); fill.center.set(0, .5);
+      bg.renderOrder = 12; fill.renderOrder = 13; g.add(bg, fill); g.bg = bg; g.fill = fill; w.root.add(g); w.bar = g; }
+    const b = w.bar, W0 = Math.max(1.5, Math.min(4, w.B.H * .95)), H0 = W0 * .12, f = Math.max(0, Math.min(1, hp / 100)); b.visible = true;
+    b.position.set(0, w.B.H * 2.25 + .55 + (w.marker ? 1.4 : 0), 0); b.bg.scale.set(W0 + H0 * .5, H0 * 1.6, 1); b.fill.scale.set(Math.max(.001, W0 * f), H0, 1); b.fill.position.x = -W0 / 2;
+    b.fill.material.color.setHSL(f * .33, .85, .5); }
   // ---------- jeeps ----------
   const jeepViews = new Map();
   function syncJeeps(rows, dt, steer) { const seen = new Set();
@@ -252,7 +274,7 @@
   function setXray(on) { xrayOn = on; for (const w of views.values()) { w.xr.visible = on && w.st !== 5; w.ghost.visible = on && w.st !== 5; } }
   function syncPlayers(list, me, dt) { const seen = new Set();
     for (const p of list) { if (p.id === me) continue; seen.add(p.id); let o = others.get(p.id);
-      if (!o) { o = M.hunterModel(p.color || 0x3a6a9a); const tag = nameTag(p.name); tag.position.y = 2.3; o.add(tag); scene.add(o); others.set(p.id, o); }
+      if (!o) { o = M.hunterModel(p.color || 0x3a6a9a); const tag = nameTag(p.name); tag.position.y = 2.3; tag.visible = !!p.name; o.add(tag); scene.add(o); others.set(p.id, o); }
       const crouch = !!(p.flags & 1) || !!(p.flags & 8), gy = p.stand >= 0 && W.T.stands[p.stand] ? W.T.stands[p.stand].g + 2.95 : p.y - (crouch ? 1.05 : 1.62);
       o.position.set(p.x, gy, p.z); o.rotation.y = -p.yaw; o.visible = !p.down; o.userData.anim(dt || .016, p.mv || 0, crouch, p.pitch); }
     for (const [id, o] of others) if (!seen.has(id)) { scene.remove(o); others.delete(id); } }
@@ -335,6 +357,6 @@
       mComp.uniforms.t.value = rtMain.texture; mComp.uniforms.b.value = post.a.texture; mComp.uniforms.exposure.value = renderer.toneMappingExposure; fs(mComp, null); }
     else { renderer.setRenderTarget(null); renderer.render(scene, camera); if (vm && vm.visible) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(vmScene, W.vmCam); renderer.autoClear = true; } } }
   W.QP = QP; W.quality = () => quality;
-  Object.assign(W, { init, load, syncJeeps, clearJeeps, syncDinos, syncPlayers, setXray, blood, dust, tracer, boom, projectile, updateFx, muzzle, setViewModel, updateViewModel, setView, setStand, project, render, resize, setQuality, detectQuality, views, clearDinos, burst });
+  Object.assign(W, { wound, flinch, init, load, syncJeeps, clearJeeps, syncDinos, syncPlayers, setXray, blood, dust, tracer, boom, projectile, updateFx, muzzle, setViewModel, updateViewModel, setView, setStand, project, render, resize, setQuality, detectQuality, views, clearDinos, burst });
   window.PS_WORLD = W;
 })();
