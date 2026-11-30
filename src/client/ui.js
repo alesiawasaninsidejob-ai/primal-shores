@@ -78,7 +78,7 @@
     let k = opts.indexOf(curId); k = (k + 1) % opts.length; save.loadout[i] = opts[k]; if (!save.loadout.filter(Boolean).length) save.loadout[0] = owned[0]; persist(); }
   function buyItem(k, n) { const c = D.ITEMS[k].price * n; if (save.cash < c) { toast('Not enough cash', 'warn'); AU.dry(); return false; } save.cash -= c; save.items[k] += n; AU.coin(); persist(); topbar(); return true; }
   // ---------- play ----------
-  function startSolo(hid) { hideMenus(); G.start({ hunt: hid, mode: 'solo', save, onEnd: (res, extra) => { if (extra && extra.restart) return startSolo(extra.restart); if (!res) return backToMenu('map'); results(res, 1); } }); }
+  function startSolo(hid, seed) { hideMenus(); G.start({ hunt: hid, mode: 'solo', save, seed, onEnd: (res, extra) => { if (extra && extra.restart) return startSolo(extra.restart); if (!res) return backToMenu('map'); results(res, 1); } }); }
   function hideMenus() { $('#ui').classList.add('hidden'); G.menuFrame = null; menuBg = null; }
   let blockClick = 0; document.addEventListener('click', e => { if (performance.now() < blockClick) { e.stopPropagation(); e.preventDefault(); } }, true);
   function backToMenu(scr) { blockClick = performance.now() + 450; $('#ui').classList.remove('hidden'); AU.setMode('menu'); show(scr || 'title'); }
